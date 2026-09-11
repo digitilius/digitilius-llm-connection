@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <view xmlns="http://jmix.io/schema/flowui/view"
-      title="msg://llmConnectionListView.title"
+      title="msg://online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionListView.title"
       focusComponent="llmConnectionsDataGrid">
     <data>
         <collection id="llmConnectionsDc"

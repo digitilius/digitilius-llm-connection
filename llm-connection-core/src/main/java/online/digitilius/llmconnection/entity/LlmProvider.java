@@ -5,7 +5,8 @@ import org.springframework.lang.Nullable;
 
 public enum LlmProvider implements EnumClass<String> {
 
-    OPENAI_COMPATIBLE("OPENAI_COMPATIBLE");
+    OPENAI_COMPATIBLE("OPENAI_COMPATIBLE"),
+    OPENROUTER("OPENROUTER");
 
     private final String id;
 
@@ -26,5 +27,12 @@ public enum LlmProvider implements EnumClass<String> {
             }
         }
         return null;
+    }
+
+    public String defaultBaseUrl() {
+        return switch (this) {
+            case OPENAI_COMPATIBLE -> "https://api.openai.com";
+            case OPENROUTER -> "https://openrouter.ai/api";
+        };
     }
 }

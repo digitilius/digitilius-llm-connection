@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <view xmlns="http://jmix.io/schema/flowui/view"
-      title="msg://llmConnectionDetailView.title"
+      title="msg://online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionDetailView.title"
       focusComponent="form">
     <data>
         <instance id="llmConnectionDc"
@@ -16,27 +16,43 @@
         <action id="saveCloseAction" type="detail_saveClose"/>
         <action id="closeAction" type="detail_close"/>
     </actions>
-    <layout>
+    <layout expand="form">
         <formLayout id="form" dataContainer="llmConnectionDc" width="100%">
-            <textField id="codeField" property="code"/>
-            <textField id="nameField" property="name"/>
+            <textField id="codeField" property="code"
+                       placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/codeField.placeholder"
+                       helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/codeField.helper"/>
+            <textField id="nameField" property="name"
+                       placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/nameField.placeholder"
+                       helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/nameField.helper"/>
             <comboBox id="providerField" property="provider"/>
             <comboBox id="purposeField" property="purpose"/>
-            <textField id="baseUrlField" property="baseUrl" colspan="2" width="100%"/>
+            <textField id="baseUrlField" property="baseUrl" colspan="2" width="100%"
+                       placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/baseUrlField.placeholder"
+                       helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/baseUrlField.helper"/>
             <passwordField id="apiKeyField" property="apiKey" colspan="2" width="100%"/>
-            <textField id="chatModelField" property="chatModel"/>
-            <textField id="embeddingModelField" property="embeddingModel"/>
+            <textField id="chatModelField" property="chatModel"
+                       placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/chatModelField.placeholder"
+                       helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/chatModelField.helper"/>
+            <textField id="embeddingModelField" property="embeddingModel"
+                       placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/embeddingModelField.placeholder"
+                       helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/embeddingModelField.helper"/>
             <textField id="temperatureField" property="temperature"/>
             <integerField id="maxTokensField" property="maxTokens"/>
             <bigDecimalField id="pricePer1kField" property="pricePer1k"/>
-            <checkbox id="enabledField" property="enabled"/>
-            <checkbox id="defaultConnectionField" property="defaultConnection"/>
+            <hbox id="flagsBox" spacing="true" classNames="self-end" alignItems="CENTER">
+                <checkbox id="enabledField" property="enabled" dataContainer="llmConnectionDc"
+                          label="msg://online.digitilius.llmconnection.entity/LlmConnection.enabled"/>
+                <checkbox id="defaultConnectionField" property="defaultConnection" dataContainer="llmConnectionDc"
+                          label="msg://online.digitilius.llmconnection.entity/LlmConnection.defaultConnection"/>
+            </hbox>
         </formLayout>
         <hbox id="detailActions">
             <button id="saveAndCloseButton" action="saveCloseAction"/>
             <button id="closeButton" action="closeAction"/>
-            <button id="testChatButton" text="msg://testChatButton.text"/>
-            <button id="testEmbedButton" text="msg://testEmbedButton.text"/>
+            <button id="testChatButton"
+                    text="msg://online.digitilius.llmconnection.flowui.view.llmconnection/testChatButton.text"/>
+            <button id="testEmbedButton"
+                    text="msg://online.digitilius.llmconnection.flowui.view.llmconnection/testEmbedButton.text"/>
         </hbox>
     </layout>
 </view>
