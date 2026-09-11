@@ -5,7 +5,9 @@ call chat / embeddings at runtime without restarting the host application.
 
 Not an official Jmix add-on. Package prefix is `online.digitilius`, not `io.jmix`.
 
-**User guide:** [English](docs/user-guide.md) · [Русский](docs/user-guide-ru.md)
+**Docs:** [user guide](docs/user-guide.md) · [руководство](docs/user-guide-ru.md) ·
+[demo scenarios](docs/demo.md) · [сценарии демо](docs/demo-ru.md) ·
+[architecture / adapters](docs/architecture.md) · [устройство / адаптеры](docs/architecture-ru.md)
 
 ## What it does
 
@@ -26,7 +28,7 @@ export DIGITILIUS_LLM_API_KEY=sk-...
 ./gradlew :llm-connection-demo:bootRun
 ```
 
-Open `http://localhost:8084` (`admin` / `admin`). Create a connection under **LLM**, or rely on env fallback. **Ask the model** calls `LlmConnectionService.chat`.
+Open `http://localhost:8084` (`admin` / `admin`). Walk through [demo scenarios](docs/demo.md).
 
 ## Modules
 

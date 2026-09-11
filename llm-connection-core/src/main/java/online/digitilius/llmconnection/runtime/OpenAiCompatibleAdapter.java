@@ -1,0 +1,67 @@
+package online.digitilius.llmconnection.runtime;
+
+import online.digitilius.llmconnection.LlmConnectionException;
+import online.digitilius.llmconnection.entity.LlmProvider;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.stereotype.Component;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+@Component
+public class OpenAiCompatibleAdapter implements LlmClientAdapter {
+
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(4))
+            .build();
+
+    private final OpenAiCompatibleClientFactory clientFactory;
+
+    public OpenAiCompatibleAdapter(OpenAiCompatibleClientFactory clientFactory) {
+        this.clientFactory = clientFactory;
+    }
+
+    @Override
+    public boolean supports(LlmProvider provider) {
+        return provider == LlmProvider.OPENAI_COMPATIBLE || provider == LlmProvider.OPENROUTER;
+    }
+
+    @Override
+    public String chat(LlmConnectionSnapshot snapshot, String userText) {
+        ChatResponse response = clientFactory.chatModel(snapshot)
+                .call(new Prompt(new UserMessage(userText == null ? "" : userText)));
+        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+            throw new LlmConnectionException("emptyResponse", "Model returned an empty chat response");
+        }
+        return response.getResult().getOutput().getText();
+    }
+
+    @Override
+    public float[] embed(LlmConnectionSnapshot snapshot, String text) {
+        float[] vector = clientFactory.embeddingModel(snapshot).embed(text == null ? "" : text);
+        return vector == null ? new float[0] : vector;
+    }
+
+    @Override
+    public boolean ping(LlmConnectionSnapshot snapshot) {
+        if (snapshot.apiKey() == null || snapshot.apiKey().isBlank()) {
+            return false;
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(OpenAiCompatibleClientFactory.modelsUrl(snapshot.baseUrl())))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("Authorization", "Bearer " + snapshot.apiKey())
+                    .GET()
+                    .build();
+            HttpResponse<Void> response = HTTP.send(request, HttpResponse.BodyHandlers.discarding());
+            return response.statusCode() >= 200 && response.statusCode() < 300;
+        } catch (Exception exception) {
+            return false;
+        }
+    }
+}
