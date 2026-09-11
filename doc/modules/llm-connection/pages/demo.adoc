@@ -29,6 +29,9 @@ Sign in: `admin` / `admin`. Open `http://localhost:8084`.
 
 |*Live*
 |`GET {baseUrl}/v1/models` with the stored key. *Up* / *Down* on list open.
+
+|*AI → Chats* (Jmix AI Tools)
+|Their chat UI, history, and data-load tools. The model is the default LLM connection, not `spring.ai.openai.*`.
 |===
 
 Embeddings in the demo are only a health check. A real host uses the vector for similarity. The add-on does not store or compare vectors.
@@ -98,3 +101,14 @@ In the demo you only prove the wire: *Test embeddings* returns a length (for exa
 == Scenario 7 — Live is Down
 
 Typical causes: row disabled, key not saved, wrong Base URL (full `/v1/chat/completions` path), key for another host, endpoint unreachable from the demo JVM.
+
+[[scenario-aitools]]
+== Scenario 8 — Jmix AI Tools (extension, not a replacement)
+
+The demo includes the official AI Tools starters. Their *Chats* view, conversation persistence, and JPQL tools stay theirs. This host only supplies `ChatClient.Builder` from `LlmConnectionResolver.resolveDefault()`.
+
+. Open the seeded *OpenAI* row (*LLM → LLM connections*). Paste an API key. *OK*.
+. Open *AI → Chats*. Without a key the composer cannot answer (same as AI Tools without `spring.ai.openai.api-key`).
+. With a key on the default row, ask something the data-load tools can answer, for example _How many users are there?_
+
+Expected: the assistant uses the default connection. Changing the default row (and key) changes the model without `spring.ai.openai.*`. *Ask the model* remains the raw `LlmConnectionService.chat` path, without tools.
