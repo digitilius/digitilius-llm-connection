@@ -43,7 +43,18 @@ public class OpenAiCompatibleClientFactory {
                 .build();
     }
 
-    static String normalizeBaseUrl(String baseUrl) {
+    public static String modelsUrl(String baseUrl) {
+        String root = normalizeBaseUrl(baseUrl);
+        while (root.endsWith("/")) {
+            root = root.substring(0, root.length() - 1);
+        }
+        if (root.endsWith("/v1")) {
+            root = root.substring(0, root.length() - 3);
+        }
+        return root + "/v1/models";
+    }
+
+    public static String normalizeBaseUrl(String baseUrl) {
         if (baseUrl == null || baseUrl.isBlank()) {
             return "https://api.openai.com";
         }

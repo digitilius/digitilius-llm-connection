@@ -35,11 +35,11 @@
                 <column property="code"/>
                 <column property="name"/>
                 <column property="provider"/>
-                <column property="purpose"/>
-                <column property="chatModel"/>
-                <column property="embeddingModel"/>
-                <column property="enabled"/>
-                <column property="defaultConnection"/>
+                <column key="live"
+                        header="msg://online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionsDataGrid.live.header"
+                        width="7em" flexGrow="0"/>
+                <column property="enabled" width="7em" flexGrow="0"/>
+                <column property="defaultConnection" width="7em" flexGrow="0"/>
             </columns>
         </dataGrid>
     </layout>
