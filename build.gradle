@@ -33,13 +33,16 @@ subprojects {
 
     jmix {
         bomVersion = '3.0.2'
-        projectId = 'llm'
+        projectId = project.name == 'llm-connection-demo' ? 'llmdemo' : 'llm'
     }
 
     group = this.group
     version = this.version
 
     afterEvaluate {
+        if (project.name == 'llm-connection-demo') {
+            return
+        }
         publishing {
             publications {
                 javaMaven(MavenPublication) {

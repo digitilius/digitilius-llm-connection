@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://online.digitilius.llmconnection.demo.view.playground/playgroundView.title"
+      focusComponent="promptField">
+    <layout>
+        <textArea id="promptField" width="100%" height="8em"
+                  label="msg://online.digitilius.llmconnection.demo.view.playground/promptField.label"/>
+        <hbox>
+            <button id="askButton"
+                    text="msg://online.digitilius.llmconnection.demo.view.playground/askButton.text"/>
+        </hbox>
+        <textArea id="replyField" width="100%" height="12em" readOnly="true"
+                  label="msg://online.digitilius.llmconnection.demo.view.playground/replyField.label"/>
+    </layout>
+</view>

@@ -17,10 +17,22 @@ Not an official Jmix add-on. Package prefix is `online.digitilius`, not `io.jmix
 - Test chat / test embeddings from the detail view
 - If the table is empty or nothing is enabled, fall back to environment properties
 
+## Demo
+
+Thin Jmix 3 app with HSQL. Not published.
+
+```bash
+export DIGITILIUS_LLM_API_KEY=sk-...
+./gradlew :llm-connection-demo:bootRun
+```
+
+Open `http://localhost:8084` (`admin` / `admin`). Create a connection under **LLM**, or rely on env fallback. **Ask the model** calls `LlmConnectionService.chat`.
+
 ## Modules
 
 - `llm-connection-starter` — entity, resolver, chat/embed client
 - `llm-connection-flowui-starter` — list/detail UI and menu
+- `llm-connection-demo` — sample host application
 
 ## Host application
 
