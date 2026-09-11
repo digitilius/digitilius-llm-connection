@@ -1,7 +1,7 @@
 package online.digitilius.llmconnection.runtime;
 
 import online.digitilius.llmconnection.LlmConnectionException;
-import online.digitilius.llmconnection.entity.LlmProvider;
+import online.digitilius.llmconnection.entity.LlmProviders;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -27,8 +27,13 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
     }
 
     @Override
-    public boolean supports(LlmProvider provider) {
-        return provider == LlmProvider.OPENAI_COMPATIBLE || provider == LlmProvider.OPENROUTER;
+    public String providerId() {
+        return LlmProviders.OPENAI_COMPATIBLE;
+    }
+
+    @Override
+    public String defaultBaseUrl() {
+        return "https://api.openai.com";
     }
 
     @Override

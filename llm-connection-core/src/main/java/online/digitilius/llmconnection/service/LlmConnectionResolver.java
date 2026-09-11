@@ -5,7 +5,7 @@ import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.config.LlmConnectionProperties;
 import online.digitilius.llmconnection.entity.LlmConnection;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
-import online.digitilius.llmconnection.entity.LlmProvider;
+import online.digitilius.llmconnection.entity.LlmProviders;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import org.springframework.stereotype.Service;
 
@@ -77,7 +77,7 @@ public class LlmConnectionResolver {
         return new LlmConnectionSnapshot(
                 null,
                 "env",
-                LlmProvider.OPENAI_COMPATIBLE,
+                LlmProviders.OPENAI_COMPATIBLE,
                 LlmConnectionPurpose.BOTH,
                 properties.getBaseUrl(),
                 properties.getApiKey(),
@@ -93,7 +93,9 @@ public class LlmConnectionResolver {
         return new LlmConnectionSnapshot(
                 connection.getId(),
                 connection.getCode(),
-                connection.getProvider() == null ? LlmProvider.OPENAI_COMPATIBLE : connection.getProvider(),
+                connection.getProvider() == null || connection.getProvider().isBlank()
+                        ? LlmProviders.OPENAI_COMPATIBLE
+                        : connection.getProvider(),
                 connection.getPurpose() == null ? LlmConnectionPurpose.BOTH : connection.getPurpose(),
                 connection.getBaseUrl(),
                 connection.getApiKey(),

@@ -43,11 +43,12 @@ Also: `resolve(id)`, `resolveByCode(code)` — enabled rows only.
 
 - `chat` / `embed` / `testChat` / `testEmbed` / `ping`
 - Purpose **CHAT** / **EMBEDDING** / **BOTH** must allow the call
-- Adapter: first `LlmClientAdapter` whose `supports(provider)` is true
+- Adapter: `LlmProviderRegistry.require(providerId)` — first bean with that
+  `providerId()`
 
-Built-in: `OpenAiCompatibleAdapter` supports **OPENAI_COMPATIBLE** and
-**OPENROUTER**. It builds Spring AI `OpenAiChatModel` / `OpenAiEmbeddingModel`
-via `OpenAiCompatibleClientFactory`. Ping is `GET /v1/models`.
+Built-in: `OpenAiCompatibleAdapter` (`OPENAI_COMPATIBLE`) and `OpenRouterAdapter`
+(`OPENROUTER`). Both use Spring AI via `OpenAiCompatibleClientFactory`.
+Ping is `GET /v1/models`. Provider is a **string id**, not an enum.
 
 OpenRouter is the same HTTP dialect; only the default Base URL and model id
 shape differ (`openai/gpt-4o-mini`).
@@ -76,34 +77,48 @@ Do not construct Spring AI clients in the host if you can avoid it
 No new adapter. New row, Provider **OpenAI-compatible**, that vendor’s Base URL
 and model ids (Groq, vLLM, LiteLLM, …).
 
-### 2. Same providers, different transport (host bean)
+### 2. Same OpenAI HTTP, extra headers (host bean)
 
-Add a `@Component` that implements `LlmClientAdapter` and `supports()` the
-provider you want to steal (e.g. OpenRouter + extra headers).
+Override a built-in id with `@Order(Ordered.HIGHEST_PRECEDENCE)` and the same
+`providerId()`. The first bean for that id wins.
 
-`LlmConnectionService` injects `List<LlmClientAdapter>`. **The first matching
-bean wins.** Give your adapter `@Order(Ordered.HIGHEST_PRECEDENCE)` so it
-runs before `OpenAiCompatibleAdapter`.
+### 3. New protocol (Anthropic, Gemini, …)
+
+**Do not touch an enum.** Add a `@Component` `LlmClientAdapter` in the **host**
+(or a small extra module):
+
+1. `providerId()` — stable ascii id, e.g. `ANTHROPIC`. Stored in `PROVIDER`.
+2. `defaultBaseUrl()` — filled when the user picks this provider.
+3. `captionKey()` — optional; default
+   `online.digitilius.llmconnection.entity/LlmProvider.{id}`.
+   Add that key to the host `messages_*.properties`.
+4. `chat`, `embed` (throw `LlmConnectionException` if the vendor has no
+   embeddings), `ping`.
+
+The combo box lists every adapter Spring sees. No add-on rebuild.
 
 ```java
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
-public class OpenRouterRefererAdapter implements LlmClientAdapter {
+public class AnthropicAdapter implements LlmClientAdapter {
 
     @Override
-    public boolean supports(LlmProvider provider) {
-        return provider == LlmProvider.OPENROUTER;
+    public String providerId() {
+        return "ANTHROPIC";
+    }
+
+    @Override
+    public String defaultBaseUrl() {
+        return "https://api.anthropic.com";
     }
 
     @Override
     public String chat(LlmConnectionSnapshot snapshot, String userText) {
-        // HttpClient / other SDK
         return "...";
     }
 
     @Override
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
-        return new float[0];
+        throw new LlmConnectionException("embedUnsupported", "Anthropic has no embeddings here");
     }
 
     @Override
@@ -113,24 +128,8 @@ public class OpenRouterRefererAdapter implements LlmClientAdapter {
 }
 ```
 
-Scan the host base package so Spring sees the bean.
-
-### 3. New protocol (Anthropic, Gemini, …)
-
-v1 stores provider as an enum id. You must change the **add-on**:
-
-1. Add a constant to `LlmProvider` with a stable string id (never a label).
-2. Add `defaultBaseUrl()` (or `""`) and i18n
-   `online.digitilius.llmconnection.entity/LlmProvider.YOUR_ID`.
-3. `@Component` `LlmClientAdapter` with `supports(YOUR_ID)`.
-4. Implement `chat`, `embed` (throw `LlmConnectionException` if the vendor
-   has no embeddings), `ping`.
-5. Do not put vendor SDKs into the host if the adapter lives in core — add the
-   dependency on `llm-connection-core` or a future `llm-connection-anthropic`
-   module.
-
-Until that lands, do not invent a provider id in the database: `fromId` returns
-null and the row will not load cleanly.
+Scan the host base package. Built-in ids live in `LlmProviders` as constants
+only (`OPENAI_COMPATIBLE`, `OPENROUTER`).
 
 ### 4. Host feature (quiz, search)
 

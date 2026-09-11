@@ -43,11 +43,12 @@ UI / бин хоста
 
 - `chat` / `embed` / `testChat` / `testEmbed` / `ping`
 - Purpose **CHAT** / **EMBEDDING** / **BOTH** должен разрешать вызов
-- Адаптер: первый `LlmClientAdapter` с `supports(provider) == true`
+- Адаптер: `LlmProviderRegistry.require(providerId)` — первый бин с этим
+  `providerId()`
 
-Встроенный: `OpenAiCompatibleAdapter` — **OPENAI_COMPATIBLE** и **OPENROUTER**.
-Собирает Spring AI `OpenAiChatModel` / `OpenAiEmbeddingModel` через
-`OpenAiCompatibleClientFactory`. Ping — `GET /v1/models`.
+Встроенные: `OpenAiCompatibleAdapter` (`OPENAI_COMPATIBLE`) и `OpenRouterAdapter`
+(`OPENROUTER`). Оба через Spring AI / `OpenAiCompatibleClientFactory`.
+Ping — `GET /v1/models`. Провайдер — **строковый id**, не enum.
 
 OpenRouter — тот же HTTP; отличаются default Base URL и вид id модели
 (`openai/gpt-4o-mini`).
@@ -76,23 +77,37 @@ Liquibase add-on: `online/digitilius/llmconnection/liquibase/changelog.xml`.
 Новый адаптер не нужен. Строка, Provider **OpenAI-compatible**, чужой Base URL
 и id моделей (Groq, vLLM, LiteLLM, …).
 
-### 2. Те же провайдеры, другой транспорт (бин хоста)
+### 2. Тот же OpenAI HTTP, свои заголовки (бин хоста)
 
-`@Component` с `LlmClientAdapter`, `supports()` на нужный provider
-(например OpenRouter + свои заголовки).
+Перекройте встроенный id: тот же `providerId()`,
+`@Order(Ordered.HIGHEST_PRECEDENCE)`. Побеждает первый бин с этим id.
 
-`LlmConnectionService` получает `List<LlmClientAdapter>`. **Побеждает первый
-подошедший бин.** Повесьте `@Order(Ordered.HIGHEST_PRECEDENCE)`, чтобы обойти
-`OpenAiCompatibleAdapter`.
+### 3. Новый протокол (Anthropic, Gemini, …)
+
+**Enum не трогать.** `@Component` `LlmClientAdapter` в **хосте** (или тонком
+модуле):
+
+1. `providerId()` — стабильный ascii, например `ANTHROPIC`. Пишется в `PROVIDER`.
+2. `defaultBaseUrl()` — подставится при выборе в комбобоксе.
+3. `captionKey()` — по желанию; иначе
+   `online.digitilius.llmconnection.entity/LlmProvider.{id}`.
+   Ключ добавьте в `messages_*.properties` хоста.
+4. `chat`, `embed` (нет эмбеддингов — `LlmConnectionException`), `ping`.
+
+Комбобокс собирает все адаптеры из Spring. Пересобирать add-on не нужно.
 
 ```java
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
-public class OpenRouterRefererAdapter implements LlmClientAdapter {
+public class AnthropicAdapter implements LlmClientAdapter {
 
     @Override
-    public boolean supports(LlmProvider provider) {
-        return provider == LlmProvider.OPENROUTER;
+    public String providerId() {
+        return "ANTHROPIC";
+    }
+
+    @Override
+    public String defaultBaseUrl() {
+        return "https://api.anthropic.com";
     }
 
     @Override
@@ -102,7 +117,7 @@ public class OpenRouterRefererAdapter implements LlmClientAdapter {
 
     @Override
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
-        return new float[0];
+        throw new LlmConnectionException("embedUnsupported", "Anthropic has no embeddings here");
     }
 
     @Override
@@ -112,22 +127,8 @@ public class OpenRouterRefererAdapter implements LlmClientAdapter {
 }
 ```
 
-Пакет хоста должен попадать в component scan.
-
-### 3. Новый протокол (Anthropic, Gemini, …)
-
-В v1 провайдер — id enum. Меняется **add-on**:
-
-1. Константа в `LlmProvider` со стабильным строковым id (не подпись).
-2. `defaultBaseUrl()` (или `""`) и i18n
-   `online.digitilius.llmconnection.entity/LlmProvider.YOUR_ID`.
-3. `@Component` `LlmClientAdapter` с `supports(YOUR_ID)`.
-4. `chat`, `embed` (если эмбеддингов нет — `LlmConnectionException`), `ping`.
-5. SDK вендора — зависимость core или отдельный модуль вроде
-   `llm-connection-anthropic`, не хост.
-
-Пока константы нет, не пишите свой id в БД: `fromId` вернёт null, строка
-не загрузится нормально.
+Пакет хоста — в component scan. Встроенные id — только константы в
+`LlmProviders` (`OPENAI_COMPATIBLE`, `OPENROUTER`).
 
 ### 4. Фича хоста (квиз, поиск)
 

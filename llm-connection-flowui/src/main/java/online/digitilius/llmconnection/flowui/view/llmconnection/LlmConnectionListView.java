@@ -3,6 +3,7 @@ package online.digitilius.llmconnection.flowui.view.llmconnection;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.renderer.Renderer;
+import com.vaadin.flow.data.renderer.TextRenderer;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.Messages;
 import io.jmix.flowui.UiComponents;
@@ -19,6 +20,7 @@ import io.jmix.flowui.view.ViewComponent;
 import io.jmix.flowui.view.ViewController;
 import io.jmix.flowui.view.ViewDescriptor;
 import online.digitilius.llmconnection.entity.LlmConnection;
+import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
 import online.digitilius.llmconnection.service.LlmConnectionResolver;
 import online.digitilius.llmconnection.service.LlmConnectionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +47,8 @@ public class LlmConnectionListView extends StandardListView<LlmConnection> {
     private LlmConnectionResolver resolver;
     @Autowired
     private LlmConnectionService llmConnectionService;
+    @Autowired
+    private LlmProviderRegistry providerRegistry;
     @ViewComponent
     private CollectionContainer<LlmConnection> llmConnectionsDc;
     @ViewComponent
@@ -53,6 +57,23 @@ public class LlmConnectionListView extends StandardListView<LlmConnection> {
     @Subscribe
     public void onReady(final ReadyEvent event) {
         refreshLive();
+    }
+
+    @Supply(to = "llmConnectionsDataGrid.provider", subject = "renderer")
+    private Renderer<LlmConnection> llmConnectionsDataGridProviderRenderer() {
+        return new TextRenderer<>(connection -> {
+            String providerId = connection.getProvider();
+            if (providerId == null || providerId.isBlank()) {
+                return "";
+            }
+            try {
+                String key = providerRegistry.require(providerId).captionKey();
+                String caption = messages.getMessage(key);
+                return caption.equals(key) ? providerId : caption;
+            } catch (RuntimeException exception) {
+                return providerId;
+            }
+        });
     }
 
     @Supply(to = "llmConnectionsDataGrid.enabled", subject = "renderer")

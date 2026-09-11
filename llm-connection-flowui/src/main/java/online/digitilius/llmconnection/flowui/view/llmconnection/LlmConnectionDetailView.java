@@ -5,6 +5,7 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.Messages;
 import io.jmix.flowui.Notifications;
+import io.jmix.flowui.component.combobox.JmixComboBox;
 import io.jmix.flowui.component.textfield.TypedTextField;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.view.DefaultMainViewParent;
@@ -17,7 +18,8 @@ import io.jmix.flowui.view.ViewDescriptor;
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmConnection;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
-import online.digitilius.llmconnection.entity.LlmProvider;
+import online.digitilius.llmconnection.entity.LlmProviders;
+import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
 import online.digitilius.llmconnection.service.LlmConnectionResolver;
 import online.digitilius.llmconnection.service.LlmConnectionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,10 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
     private Notifications notifications;
     @Autowired
     private Messages messages;
+    @Autowired
+    private LlmProviderRegistry providerRegistry;
+    @ViewComponent
+    private JmixComboBox<String> providerField;
     @ViewComponent
     private TypedTextField<String> chatModelField;
     @ViewComponent
@@ -44,6 +50,12 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
     private JmixButton testChatButton;
     @ViewComponent
     private JmixButton testEmbedButton;
+
+    @Subscribe
+    public void onInit(final InitEvent event) {
+        providerField.setItems(providerRegistry.providerIds());
+        providerField.setItemLabelGenerator(this::providerCaption);
+    }
 
     @Subscribe
     public void onReady(final ReadyEvent event) {
@@ -59,15 +71,15 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
     @Subscribe
     public void onInitEntity(final InitEntityEvent<LlmConnection> event) {
         LlmConnection connection = event.getEntity();
-        connection.setProvider(LlmProvider.OPENAI_COMPATIBLE);
+        connection.setProvider(LlmProviders.OPENAI_COMPATIBLE);
         connection.setPurpose(LlmConnectionPurpose.BOTH);
         connection.setEnabled(true);
-        connection.setBaseUrl(LlmProvider.OPENAI_COMPATIBLE.defaultBaseUrl());
+        connection.setBaseUrl(providerRegistry.defaultBaseUrl(LlmProviders.OPENAI_COMPATIBLE));
     }
 
     @Subscribe("providerField")
     public void onProviderFieldComponentValueChange(
-            final AbstractField.ComponentValueChangeEvent<?, LlmProvider> event) {
+            final AbstractField.ComponentValueChangeEvent<?, String> event) {
         applyProviderBaseUrl(event.getValue());
     }
 
@@ -97,24 +109,23 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
         }
     }
 
-    private void applyProviderBaseUrl(LlmProvider provider) {
-        if (provider == null) {
+    private void applyProviderBaseUrl(String providerId) {
+        if (providerId == null || providerId.isBlank()) {
             return;
         }
         String current = getEditedEntity().getBaseUrl();
-        if (current == null || current.isBlank() || isKnownDefaultBaseUrl(current)) {
-            getEditedEntity().setBaseUrl(provider.defaultBaseUrl());
+        if (current == null || current.isBlank() || providerRegistry.isKnownDefaultBaseUrl(current)) {
+            getEditedEntity().setBaseUrl(providerRegistry.defaultBaseUrl(providerId));
         }
     }
 
-    private static boolean isKnownDefaultBaseUrl(String url) {
-        String trimmed = url.trim();
-        for (LlmProvider provider : LlmProvider.values()) {
-            if (provider.defaultBaseUrl().equals(trimmed)) {
-                return true;
-            }
+    private String providerCaption(String providerId) {
+        if (providerId == null) {
+            return "";
         }
-        return false;
+        String key = providerRegistry.require(providerId).captionKey();
+        String caption = messages.getMessage(key);
+        return caption.equals(key) ? providerId : caption;
     }
 
     private void updatePurposeFields() {

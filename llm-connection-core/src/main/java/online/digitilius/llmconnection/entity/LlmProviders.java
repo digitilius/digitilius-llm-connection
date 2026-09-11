@@ -1,0 +1,10 @@
+package online.digitilius.llmconnection.entity;
+
+public final class LlmProviders {
+
+    public static final String OPENAI_COMPATIBLE = "OPENAI_COMPATIBLE";
+    public static final String OPENROUTER = "OPENROUTER";
+
+    private LlmProviders() {
+    }
+}

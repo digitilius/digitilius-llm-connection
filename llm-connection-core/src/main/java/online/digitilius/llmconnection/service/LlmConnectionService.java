@@ -2,26 +2,23 @@ package online.digitilius.llmconnection.service;
 
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
-import online.digitilius.llmconnection.entity.LlmProvider;
-import online.digitilius.llmconnection.runtime.LlmClientAdapter;
+import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class LlmConnectionService {
 
-    private final List<LlmClientAdapter> adapters;
+    private final LlmProviderRegistry providerRegistry;
 
-    public LlmConnectionService(List<LlmClientAdapter> adapters) {
-        this.adapters = adapters;
+    public LlmConnectionService(LlmProviderRegistry providerRegistry) {
+        this.providerRegistry = providerRegistry;
     }
 
     public String chat(LlmConnectionSnapshot snapshot, String userText) {
         requirePurpose(snapshot, LlmConnectionPurpose.CHAT);
         try {
-            return adapter(snapshot.provider()).chat(snapshot, userText);
+            return providerRegistry.require(snapshot.provider()).chat(snapshot, userText);
         } catch (LlmConnectionException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -32,7 +29,7 @@ public class LlmConnectionService {
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
         requirePurpose(snapshot, LlmConnectionPurpose.EMBEDDING);
         try {
-            return adapter(snapshot.provider()).embed(snapshot, text);
+            return providerRegistry.require(snapshot.provider()).embed(snapshot, text);
         } catch (LlmConnectionException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -49,16 +46,7 @@ public class LlmConnectionService {
     }
 
     public boolean ping(LlmConnectionSnapshot snapshot) {
-        return adapter(snapshot.provider()).ping(snapshot);
-    }
-
-    private LlmClientAdapter adapter(LlmProvider provider) {
-        return adapters.stream()
-                .filter(adapter -> adapter.supports(provider))
-                .findFirst()
-                .orElseThrow(() -> new LlmConnectionException(
-                        "adapterMissing",
-                        "No LLM adapter for provider " + provider.getId()));
+        return providerRegistry.require(snapshot.provider()).ping(snapshot);
     }
 
     private static void requirePurpose(LlmConnectionSnapshot snapshot, LlmConnectionPurpose required) {

@@ -1,10 +1,16 @@
 package online.digitilius.llmconnection.runtime;
 
-import online.digitilius.llmconnection.entity.LlmProvider;
-
 public interface LlmClientAdapter {
 
-    boolean supports(LlmProvider provider);
+    String providerId();
+
+    default String defaultBaseUrl() {
+        return "";
+    }
+
+    default String captionKey() {
+        return "online.digitilius.llmconnection.entity/LlmProvider." + providerId();
+    }
 
     String chat(LlmConnectionSnapshot snapshot, String userText);
 

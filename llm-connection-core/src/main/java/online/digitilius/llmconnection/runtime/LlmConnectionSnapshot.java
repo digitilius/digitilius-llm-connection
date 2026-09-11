@@ -1,7 +1,6 @@
 package online.digitilius.llmconnection.runtime;
 
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
-import online.digitilius.llmconnection.entity.LlmProvider;
 import org.springframework.lang.Nullable;
 
 import java.math.BigDecimal;
@@ -10,7 +9,7 @@ import java.util.UUID;
 public record LlmConnectionSnapshot(
         @Nullable UUID id,
         @Nullable String code,
-        LlmProvider provider,
+        String provider,
         LlmConnectionPurpose purpose,
         String baseUrl,
         String apiKey,

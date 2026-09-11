@@ -119,12 +119,12 @@ public class LlmConnection {
         this.defaultConnection = defaultConnection;
     }
 
-    public LlmProvider getProvider() {
-        return provider == null ? null : LlmProvider.fromId(provider);
+    public String getProvider() {
+        return provider;
     }
 
-    public void setProvider(LlmProvider provider) {
-        this.provider = provider == null ? null : provider.getId();
+    public void setProvider(String provider) {
+        this.provider = provider;
     }
 
     public LlmConnectionPurpose getPurpose() {
