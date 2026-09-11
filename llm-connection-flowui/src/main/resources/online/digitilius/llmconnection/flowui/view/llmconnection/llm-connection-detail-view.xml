@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://llmConnectionDetailView.title"
+      focusComponent="form">
+    <data>
+        <instance id="llmConnectionDc"
+                  class="online.digitilius.llmconnection.entity.LlmConnection">
+            <fetchPlan extends="_base"/>
+            <loader id="llmConnectionDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="form" dataContainer="llmConnectionDc" width="100%">
+            <textField id="codeField" property="code"/>
+            <textField id="nameField" property="name"/>
+            <comboBox id="providerField" property="provider"/>
+            <comboBox id="purposeField" property="purpose"/>
+            <textField id="baseUrlField" property="baseUrl" colspan="2" width="100%"/>
+            <passwordField id="apiKeyField" property="apiKey" colspan="2" width="100%"/>
+            <textField id="chatModelField" property="chatModel"/>
+            <textField id="embeddingModelField" property="embeddingModel"/>
+            <textField id="temperatureField" property="temperature"/>
+            <integerField id="maxTokensField" property="maxTokens"/>
+            <bigDecimalField id="pricePer1kField" property="pricePer1k"/>
+            <checkbox id="enabledField" property="enabled"/>
+            <checkbox id="defaultConnectionField" property="defaultConnection"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+            <button id="testChatButton" text="msg://testChatButton.text"/>
+            <button id="testEmbedButton" text="msg://testEmbedButton.text"/>
+        </hbox>
+    </layout>
+</view>

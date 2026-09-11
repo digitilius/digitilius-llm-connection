@@ -1,0 +1,60 @@
+buildscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'io.jmix.gradle:jmix-gradle-plugin:3.0.2'
+    }
+}
+
+group = 'online.digitilius'
+version = '0.1.0-SNAPSHOT'
+
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'maven-publish'
+    apply plugin: 'io.jmix'
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+        withSourcesJar()
+    }
+
+    repositories {
+        mavenCentral()
+        maven {
+            url = 'https://global.repo.jmix.io/repository/public'
+        }
+        maven {
+            url = 'https://nexus.jmix.io/repository/public'
+        }
+    }
+
+    jmix {
+        bomVersion = '3.0.2'
+        projectId = 'llm'
+    }
+
+    group = this.group
+    version = this.version
+
+    afterEvaluate {
+        publishing {
+            publications {
+                javaMaven(MavenPublication) {
+                    artifactId = project.base.archivesName.get()
+                    from components.java
+                }
+            }
+        }
+    }
+
+    tasks.withType(GenerateModuleMetadata).configureEach {
+        enabled = false
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.add('-parameters')
+    }
+}

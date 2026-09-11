@@ -1,0 +1,10 @@
+rootProject.name = 'digitilius-llm-connection'
+
+include 'llm-connection-core'
+include 'llm-connection-starter'
+include 'llm-connection-flowui'
+include 'llm-connection-flowui-starter'
+
+rootProject.children.each { project ->
+    project.buildFileName = "${project.name}.gradle"
+}

@@ -1,0 +1,15 @@
+base {
+    archivesName = 'llm-connection-flowui-starter'
+}
+apply from: '../build.gradle'
+
+jmix {
+    entitiesEnhancing {
+        enabled = false
+    }
+}
+
+dependencies {
+    api project(':llm-connection-flowui')
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-llm-model-connection" author="digitilius">
+        <createTable tableName="LLM_MODEL_CONNECTION">
+            <column name="ID" type="${uuid.type}">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_LLM_MODEL_CONNECTION"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CODE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ENABLED" type="boolean"/>
+            <column name="DEFAULT_CONNECTION" type="boolean"/>
+            <column name="PROVIDER" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PURPOSE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="BASE_URL" type="varchar(500)"/>
+            <column name="API_KEY" type="varchar(2000)"/>
+            <column name="CHAT_MODEL" type="varchar(255)"/>
+            <column name="EMBEDDING_MODEL" type="varchar(255)"/>
+            <column name="TEMPERATURE" type="varchar(16)"/>
+            <column name="MAX_TOKENS" type="int"/>
+            <column name="PRICE_PER_1K" type="decimal(19,6)"/>
+        </createTable>
+        <createIndex indexName="IDX_LLM_MODEL_CONNECTION_UNQ_CODE" tableName="LLM_MODEL_CONNECTION" unique="true">
+            <column name="CODE"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

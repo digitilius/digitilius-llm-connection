@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<menu-config xmlns="http://jmix.io/schema/flowui/menu">
+    <menu id="dllm" title="msg://online.digitilius.llmconnection.flowui/menu.dllm.title" opened="false">
+        <item view="dllm_LlmConnection.list"
+              title="msg://online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionListView.title"/>
+    </menu>
+</menu-config>

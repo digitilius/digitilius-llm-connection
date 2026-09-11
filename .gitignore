@@ -1,0 +1,9 @@
+.jmix
+.gradle
+build/
+out/
+.idea/*
+!.idea/encodings.xml
+*.iml
+.DS_Store
+.env

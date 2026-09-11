@@ -1,0 +1,15 @@
+base {
+    archivesName = 'llm-connection-starter'
+}
+apply from: '../build.gradle'
+
+jmix {
+    entitiesEnhancing {
+        enabled = false
+    }
+}
+
+dependencies {
+    api project(':llm-connection-core')
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+}

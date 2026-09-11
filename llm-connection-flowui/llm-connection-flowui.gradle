@@ -1,0 +1,11 @@
+base {
+    archivesName = 'llm-connection-flowui'
+}
+apply from: '../build.gradle'
+
+dependencies {
+    api project(':llm-connection-core')
+    api 'io.jmix.flowui:jmix-flowui'
+    api 'io.jmix.security:jmix-security'
+    api 'io.jmix.security:jmix-security-flowui-starter'
+}
