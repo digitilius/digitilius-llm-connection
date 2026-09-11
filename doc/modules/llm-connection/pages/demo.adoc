@@ -36,7 +36,7 @@ Embeddings in the demo are only a health check. A real host uses the vector for 
 [[scenario-env]]
 == Scenario 1 — Environment Only
 
-. Do not create a connection, or leave all rows disabled.
+. Disable the sample rows, or clear their keys and leave them unused.
 . Set `DIGITILIUS_LLM_API_KEY` and start the app.
 . Open *Ask the model*, type `Reply with the word ok.`, click *Ask*.
 

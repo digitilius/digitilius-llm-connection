@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="1" author="llm-connection-demo">
+        <insert tableName="LLM_MODEL_CONNECTION" dbms="postgresql, mssql, hsqldb, h2">
+            <column name="ID" value="a1c0e8e0-4b2a-4d3f-9c11-0b8e6d1a0001"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="openai-default"/>
+            <column name="NAME" value="OpenAI"/>
+            <column name="ENABLED" valueBoolean="true"/>
+            <column name="DEFAULT_CONNECTION" valueBoolean="true"/>
+            <column name="PROVIDER" value="OPENAI_COMPATIBLE"/>
+            <column name="PURPOSE" value="BOTH"/>
+            <column name="BASE_URL" value="https://api.openai.com"/>
+            <column name="CHAT_MODEL" value="gpt-4o-mini"/>
+            <column name="EMBEDDING_MODEL" value="text-embedding-3-small"/>
+        </insert>
+        <insert tableName="LLM_MODEL_CONNECTION" dbms="postgresql, mssql, hsqldb, h2">
+            <column name="ID" value="a1c0e8e0-4b2a-4d3f-9c11-0b8e6d1a0002"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="openrouter"/>
+            <column name="NAME" value="OpenRouter"/>
+            <column name="ENABLED" valueBoolean="true"/>
+            <column name="DEFAULT_CONNECTION" valueBoolean="false"/>
+            <column name="PROVIDER" value="OPENROUTER"/>
+            <column name="PURPOSE" value="BOTH"/>
+            <column name="BASE_URL" value="https://openrouter.ai/api"/>
+            <column name="CHAT_MODEL" value="openai/gpt-4o-mini"/>
+            <column name="EMBEDDING_MODEL" value="openai/text-embedding-3-small"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
