@@ -1,0 +1,100 @@
+= Demo Application
+
+The demo is a thin Jmix {jmix-version} host (`llm-connection-demo`, HSQL, port *8084*).
+It does not generate quizzes. It shows that a host can configure a connection and call chat / embeddings through the add-on.
+
+[source,bash,indent=0]
+----
+export DIGITILIUS_LLM_API_KEY=sk-...
+./gradlew :llm-connection-demo:bootRun
+----
+
+Sign in: `admin` / `admin`. Open `http://localhost:8084`.
+
+[[what-works]]
+== What You Should See
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Screen |Proof
+
+|*Ask the model*
+|Prompt in, model text out. Uses `LlmConnectionResolver.resolveDefault()` + `LlmConnectionService.chat`.
+
+|*LLM connections → Test chat*
+|Same stack, short fixed prompt. Notification with the reply.
+
+|*LLM connections → Test embeddings*
+|`LlmConnectionService.embed`. Notification with vector *length* (not the numbers).
+
+|*Live*
+|`GET {baseUrl}/v1/models` with the stored key. *Up* / *Down* on list open.
+|===
+
+Embeddings in the demo are only a health check. A real host uses the vector for similarity. The add-on does not store or compare vectors.
+
+[[scenario-env]]
+== Scenario 1 — Environment Only
+
+. Do not create a connection, or leave all rows disabled.
+. Set `DIGITILIUS_LLM_API_KEY` and start the app.
+. Open *Ask the model*, type `Reply with the word ok.`, click *Ask*.
+
+Expected: a short reply. Resolver fell back to `digitilius.llm.*`.
+The list stays empty. Live is not shown for env.
+
+Without the env key, Ask shows `notConfigured`.
+
+[[scenario-openai]]
+== Scenario 2 — Saved OpenAI-compatible Connection
+
+. *LLM → LLM connections → Create*.
+. Code `openai-default`, Provider *OpenAI-compatible*, Purpose *Chat and embeddings*.
+. Base URL `https://api.openai.com`, paste the API key.
+. Chat `gpt-4o-mini`, embeddings `text-embedding-3-small`.
+. Enabled + Default. *Test chat*, then *OK*.
+. Reopen the list: *Live* should be *Up*.
+. *Ask the model* with any prompt.
+
+Expected: Test and Ask both talk to that row, not env.
+
+[[scenario-openrouter]]
+== Scenario 3 — OpenRouter
+
+Same as scenario 2, but Provider *OpenRouter* (Base URL becomes `https://openrouter.ai/api`).
+Chat model like `openai/gpt-4o-mini`. Key from https://openrouter.ai[openrouter.ai^].
+
+Expected: Test chat / Ask work. Live hits OpenRouter `/v1/models`.
+
+[[scenario-purpose]]
+== Scenario 4 — Purpose Gates the API
+
+. Edit the row, Purpose *Chat*. Embedding field and *Test embeddings* disable.
+. Purpose *Embeddings*: chat field and *Test chat* disable; Ask needs a chat-capable default.
+. Purpose *Chat and embeddings*: both tests work.
+
+[[scenario-embed]]
+== Scenario 5 — Why Embeddings Exist
+
+Host pattern (not built into the demo UI):
+
+[source,java,indent=0]
+----
+float[] query = llmConnectionService.embed(resolver.resolveDefault(), userQuery);
+float[] doc = llmConnectionService.embed(resolver.resolveDefault(), documentText);
+// cosine(query, doc) in the host
+----
+
+In the demo you only prove the wire: *Test embeddings* returns a length (for example 1536 for `text-embedding-3-small`).
+
+[[scenario-default]]
+== Scenario 6 — Default vs Several Rows
+
+. Two enabled connections, none marked Default → Ask / resolve throws `defaultRequired`.
+. Mark exactly one Default → that snapshot is used.
+. Disable the default, leave one enabled row → that single row is used.
+
+[[scenario-live]]
+== Scenario 7 — Live is Down
+
+Typical causes: row disabled, key not saved, wrong Base URL (full `/v1/chat/completions` path), key for another host, endpoint unreachable from the demo JVM.

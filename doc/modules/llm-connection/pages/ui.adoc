@@ -1,0 +1,158 @@
+= User Interface
+
+Screen *LLM → LLM connections*. A save is enough; the host does not restart.
+
+You need *LLM connection manager* (`dllm-llm-connection-manager`) or the host full-access role.
+
+[[list]]
+== List
+
+Columns:
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Column |Meaning
+
+|*Code*
+|Stable id (`openai-default`). Other records may reference it. Do not rename casually.
+
+|*Name*
+|Label in this list.
+
+|*Provider*
+|*OpenAI-compatible* or *OpenRouter*, or another registered adapter id.
+
+|*Live*
+|*Up* — `GET {baseUrl}/v1/models` accepted the key. *Down* — disabled, missing key, or the endpoint did not answer. Rechecked every time you open the list.
+
+|*Enabled*
+|Off = unused at runtime.
+
+|*Default*
+|The row the host uses when it asks for “the” connection. Keep exactly one default among enabled rows.
+|===
+
+[[detail]]
+== Create and Edit
+
+=== Identity
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Field |What to enter
+
+|*Code*
+|Short ascii id: `openai-default`, `openrouter-prod`.
+
+|*Name*
+|Human label: `OpenAI production`.
+|===
+
+=== Provider and Purpose
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Field |What it does
+
+|*Provider*
+|*OpenAI-compatible* — OpenAI, Groq, vLLM, LiteLLM, or any compatible root. *OpenRouter* — sets Base URL to `https://openrouter.ai/api`. The combo lists every `LlmClientAdapter` Spring sees.
+
+|*Purpose*
+|*Chat* — chat only. *Embeddings* — embeddings only. *Chat and embeddings* — both. Unused model fields and test buttons turn off.
+|===
+
+Changing provider overwrites *Base URL* only if it is empty or still a known default (`https://api.openai.com` / `https://openrouter.ai/api`).
+
+=== Endpoint
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Field |What to enter
+
+|*Base URL*
+|API root without `/v1/chat/completions`. OpenAI: `https://api.openai.com`. OpenRouter: `https://openrouter.ai/api`. Local server: for example `http://127.0.0.1:8000`.
+
+|*API key*
+|Provider secret. Stored on the entity (`@Secret`).
+
+|*Chat model*
+|OpenAI: `gpt-4o-mini`. OpenRouter: `openai/gpt-4o-mini` (`vendor/model`).
+
+|*Embedding model*
+|OpenAI: `text-embedding-3-small`.
+
+|*Temperature*
+|Optional.
+
+|*Max tokens*
+|Optional.
+
+|*Price per 1K tokens*
+|Optional notes. The add-on does not bill.
+|===
+
+=== Flags
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Field |What it does
+
+|*Enabled*
+|Must be on for runtime use and a meaningful Live check.
+
+|*Default*
+|The row `LlmConnectionResolver` returns first. Saving a new default clears the previous one.
+|===
+
+[[test]]
+== Test and Save
+
+At the bottom of the form:
+
+. *Test chat* — short prompt; the notification shows the model reply.
+. *Test embeddings* — embeds `ok`; the notification shows vector length.
+
+If a button is disabled, change *Purpose*. Key, URL, or model errors appear in the notification.
+
+*OK* saves. *Cancel* leaves without writing.
+
+[[resolve-order]]
+== What the Host Uses
+
+. The enabled row marked *Default*.
+. No default and exactly one enabled row — that row.
+. Several enabled rows and no default — the resolver does not guess; mark one (`defaultRequired`).
+. Nothing enabled — xref:llm-connection:properties.adoc[environment properties].
+
+[[live-down]]
+== Live is Down
+
+. *Enabled* is on, the key is saved (*OK*), and you reopened the list.
+. Base URL is the root, not the full completions path.
+. The key belongs to that host.
+. The host is reachable from the machine running the application.
+
+[[typical]]
+== Typical Setups
+
+*OpenAI*
+
+* Provider: OpenAI-compatible
+* Base URL: `https://api.openai.com`
+* Chat: `gpt-4o-mini`
+* Embeddings: `text-embedding-3-small`
+* Enabled + Default
+
+*OpenRouter*
+
+* Provider: OpenRouter
+* Base URL: `https://openrouter.ai/api`
+* Chat: for example `openai/gpt-4o-mini`
+* Embeddings: an OpenRouter embedding id if you need them
+* Enabled + Default
+
+*Your OpenAI-compatible server*
+
+* Provider: OpenAI-compatible
+* Base URL: server root, no `/v1/chat/completions` suffix
+* Model ids as that server exposes them

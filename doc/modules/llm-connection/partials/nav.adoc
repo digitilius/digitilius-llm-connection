@@ -1,0 +1,7 @@
+* xref:llm-connection:index.adoc[]
+** xref:llm-connection:getting-started.adoc[]
+** xref:llm-connection:ui.adoc[]
+** xref:llm-connection:programmatic-api.adoc[]
+** xref:llm-connection:adapters.adoc[]
+** xref:llm-connection:properties.adoc[]
+** xref:llm-connection:demo.adoc[]

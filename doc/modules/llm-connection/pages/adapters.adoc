@@ -1,0 +1,75 @@
+= Adapters
+
+Provider is a *string id* stored in `PROVIDER`, not an enum. Built-in ids live in `LlmProviders` as constants only (`OPENAI_COMPATIBLE`, `OPENROUTER`).
+
+The combo box lists every `LlmClientAdapter` Spring sees. No add-on rebuild.
+
+[[built-in]]
+== Built-in Adapters
+
+[cols="1,2,2", grid=rows, frame=none]
+|===
+|Id |Adapter |Notes
+
+|`OPENAI_COMPATIBLE`
+|`OpenAiCompatibleAdapter`
+|Default base URL `https://api.openai.com`. Same HTTP for Groq, vLLM, LiteLLM.
+
+|`OPENROUTER`
+|`OpenRouterAdapter`
+|Default base URL `https://openrouter.ai/api`. Model ids use `vendor/model`.
+|===
+
+Both use Spring AI through `OpenAiCompatibleClientFactory`. Ping is `GET /v1/models`.
+
+[[same-http]]
+== New Vendor, Same OpenAI HTTP
+
+No new adapter. New row, provider *OpenAI-compatible*, that vendor’s base URL and model ids.
+
+[[override]]
+== Extra Headers on a Built-in Id
+
+Override a built-in id with `@Order(Ordered.HIGHEST_PRECEDENCE)` and the same `providerId()`. The first bean for that id wins.
+
+[[new-protocol]]
+== New Protocol
+
+Add a `@Component` `LlmClientAdapter` in the *host* (or a small extra module). Scan the host base package.
+
+. `providerId()` — stable ascii id, for example `ANTHROPIC`. Stored in `PROVIDER`.
+. `defaultBaseUrl()` — filled when the user picks this provider.
+. `captionKey()` — optional; default `online.digitilius.llmconnection.entity/LlmProvider.{id}`. Add that key to the host `messages_*.properties`.
+. `chat`, `embed` (throw `LlmConnectionException` if the vendor has no embeddings), `ping`.
+
+[source,java,indent=0]
+----
+@Component
+public class AnthropicAdapter implements LlmClientAdapter {
+
+    @Override
+    public String providerId() {
+        return "ANTHROPIC";
+    }
+
+    @Override
+    public String defaultBaseUrl() {
+        return "https://api.anthropic.com";
+    }
+
+    @Override
+    public String chat(LlmConnectionSnapshot snapshot, String userText) {
+        return "...";
+    }
+
+    @Override
+    public float[] embed(LlmConnectionSnapshot snapshot, String text) {
+        throw new LlmConnectionException("embedUnsupported", "Anthropic has no embeddings here");
+    }
+
+    @Override
+    public boolean ping(LlmConnectionSnapshot snapshot) {
+        return false;
+    }
+}
+----

@@ -1,0 +1,43 @@
+= Application Properties
+
+These properties are the environment fallback when no enabled connection row exists. They are not a substitute for a saved default in production. API keys for saved rows live on `LlmConnection`, not here.
+
+The add-on does not require `spring.ai.openai.*`. Spring AI model auto-configuration is not on the classpath.
+
+[[digitilius.llm.api-key]]
+== digitilius.llm.api-key
+
+API key used when the resolver falls back to environment configuration.
+
+Default value: empty
+
+TIP: Keep secrets out of committed `application.properties`. Pass them through an environment variable, for example `DIGITILIUS_LLM_API_KEY`.
+
+[[digitilius.llm.base-url]]
+== digitilius.llm.base-url
+
+API root without `/v1/chat/completions`.
+
+Default value: `https://api.openai.com`
+
+[[digitilius.llm.chat-model]]
+== digitilius.llm.chat-model
+
+Chat model id for the environment fallback.
+
+Default value: `gpt-4o-mini`
+
+[[digitilius.llm.embedding-model]]
+== digitilius.llm.embedding-model
+
+Embedding model id for the environment fallback.
+
+Default value: `text-embedding-3-small`
+
+[source,properties,indent=0]
+----
+digitilius.llm.api-key=${DIGITILIUS_LLM_API_KEY:}
+digitilius.llm.base-url=${DIGITILIUS_LLM_BASE_URL:https://api.openai.com}
+digitilius.llm.chat-model=${DIGITILIUS_LLM_CHAT_MODEL:gpt-4o-mini}
+digitilius.llm.embedding-model=${DIGITILIUS_LLM_EMBEDDING_MODEL:text-embedding-3-small}
+----

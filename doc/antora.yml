@@ -1,0 +1,12 @@
+name: llm-connection
+title: LLM Connection
+version: '0.1'
+display_version: '0.1'
+start_page: llm-connection:index.adoc
+nav:
+  - modules/llm-connection/partials/nav.adoc
+asciidoc:
+  attributes:
+    page-pagination: true
+    jmix-version: '3.0'
+    addon-version: '0.1.0-SNAPSHOT'

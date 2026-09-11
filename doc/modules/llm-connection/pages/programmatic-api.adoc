@@ -1,0 +1,52 @@
+= Programmatic API
+
+Host code should call `LlmConnectionResolver` and `LlmConnectionService`. Do not construct Spring AI clients in the host if you can avoid it.
+
+[[runtime-path]]
+== Runtime Path
+
+----
+UI / host bean
+    → LlmConnectionResolver   snapshot (database or env)
+    → LlmConnectionService    purpose check, pick adapter
+    → LlmClientAdapter        vendor HTTP
+----
+
+`LlmConnection` is the JPA row (`dllm_LlmConnection`, table `LLM_MODEL_CONNECTION`).
+`LlmConnectionSnapshot` is an immutable copy used on the call path. The API key is `@Secret` on the entity.
+
+The resolver uses `UnconstrainedDataManager`: chat and embeddings from a user without entity permissions still work. UI edit is a separate role (`dllm-llm-connection-manager`).
+
+[[resolver]]
+== LlmConnectionResolver
+
+Resolve order for `resolveDefault()`:
+
+. Exactly one enabled row with *Default*.
+. Else exactly one enabled row.
+. Else `digitilius.llm.*` (`LlmConnectionProperties`).
+. Else `LlmConnectionException` (`notConfigured` / `defaultRequired` / `multipleDefaults`).
+
+Also: `resolve(id)`, `resolveByCode(code)` — enabled rows only.
+
+[[service]]
+== LlmConnectionService
+
+* `chat` / `embed` / `testChat` / `testEmbed` / `ping`
+* Purpose *CHAT* / *EMBEDDING* / *BOTH* must allow the call
+* Adapter: `LlmProviderRegistry.require(providerId)` — first bean with that `providerId()`
+
+[source,java,indent=0]
+----
+LlmConnectionSnapshot snap = resolver.resolveDefault();
+// or resolver.resolveByCode("openai-default")
+String text = llmConnectionService.chat(snap, userPrompt);
+float[] vector = llmConnectionService.embed(snap, chunk);
+----
+
+Catch `LlmConnectionException` and read `getCode()`.
+
+[[factory]]
+== OpenAiCompatibleClientFactory
+
+Public for existing host callers that already build Spring AI models themselves. New code should use `LlmConnectionService`.

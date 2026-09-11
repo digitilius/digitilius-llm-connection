@@ -1,0 +1,59 @@
+= LLM Connection
+
+The LLM Connection add-on stores OpenAI-compatible model endpoints in the database and lets the host call chat and embeddings at runtime without a restart. API keys live on the connection row, not in Spring AI auto-configuration.
+
+This is a community add-on. The package prefix is `online.digitilius`, not `io.jmix`.
+
+[[overview]]
+== Overview
+
+The add-on offers three groups of functionality:
+
+* Connection UI. List and edit connections under *LLM → LLM connections*. Purpose, provider, Live status, and test buttons. See xref:llm-connection:ui.adoc[].
+
+* Runtime API. Host beans call `LlmConnectionResolver` and `LlmConnectionService`. The calling user does not need entity permissions. See xref:llm-connection:programmatic-api.adoc[].
+
+* Provider adapters. Built-in OpenAI-compatible and OpenRouter clients. A host can register another `LlmClientAdapter` bean without rebuilding the add-on. See xref:llm-connection:adapters.adoc[].
+
+The add-on uses https://docs.spring.io/spring-ai/reference/[Spring AI^] classes to talk HTTP. It does *not* enable Spring AI model auto-configuration, so the application starts without `spring.ai.openai.api-key`.
+
+[[modules]]
+== Add-on Structure
+
+[cols="1,3", grid=rows, frame=none]
+|===
+|Starter |Description
+
+|`llm-connection-starter`
+|Core layer: entity, Liquibase, resolver, service, adapters. No UI.
+
+|`llm-connection-flowui-starter`
+|Flow UI layer: list/detail views, *LLM* menu, manager role.
+|===
+
+`llm-connection-demo` is a thin HSQL host. It is not published. See xref:llm-connection:demo.adoc[].
+
+[[installation]]
+== Installation
+
+For manual installation, add the following dependencies to your `build.gradle`:
+
+[source,groovy,indent=0]
+----
+implementation 'online.digitilius:llm-connection-starter:{addon-version}'
+implementation 'online.digitilius:llm-connection-flowui-starter:{addon-version}'
+----
+
+Include the add-on changelog from the host master changelog (or rely on the module’s Liquibase registration):
+
+[source,xml,indent=0]
+----
+<include file="/online/digitilius/llmconnection/liquibase/changelog.xml"/>
+----
+
+[NOTE]
+====
+If the application uses *Single* menu mode, add the add-on menu items in Menu Designer after installation. Applications in this mode do not merge add-on menus automatically.
+====
+
+See xref:llm-connection:getting-started.adoc[] for the first connection and a host call.

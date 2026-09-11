@@ -1,0 +1,60 @@
+= Getting Started
+
+This section shows how to enable the add-on, grant access, save a connection, and call the model from host code.
+
+[[prerequisites]]
+== Prerequisites
+
+Install the starters as described in xref:llm-connection:index.adoc#installation[Installation].
+
+[[grant-access]]
+== Granting Access
+
+Users who edit API keys need the `dllm-llm-connection-manager` resource role. The host *Full Access* role already sees the menu.
+
+Runtime chat and embeddings go through `UnconstrainedDataManager`. End users of host features do not need the manager role or entity permissions.
+
+[[first-connection]]
+== Saving the First Connection
+
+After you restart the application, a new *LLM connections* item appears under *LLM*.
+
+. Open *LLM → LLM connections* and click *Create*.
+. Set *Provider* to *OpenAI-compatible* or *OpenRouter*.
+. Set *Purpose* to *Chat and embeddings* unless you need a single purpose.
+. Enter the API root in *Base URL* (no `/v1/chat/completions` suffix). Defaults:
++
+[cols="1,2", grid=rows, frame=none]
+|===
+|Provider |Base URL
+
+|OpenAI-compatible
+|`https://api.openai.com`
+
+|OpenRouter
+|`https://openrouter.ai/api`
+|===
+. Paste the provider API key. Keep it off screenshots and tickets.
+. Set *Chat model* (`gpt-4o-mini` or OpenRouter `openai/gpt-4o-mini`) and *Embedding model* if needed.
+. Turn *Enabled* and *Default* on.
+. Click *Test chat*, then *OK*.
+
+Reopen the list: *Live* should be *Up* if `GET {baseUrl}/v1/models` accepted the key.
+
+If the table is empty or nothing is enabled, the resolver falls back to xref:llm-connection:properties.adoc[`digitilius.llm.*`].
+
+[[first-call]]
+== Calling from the Host
+
+[source,java,indent=0]
+----
+LlmConnectionSnapshot snap = resolver.resolveDefault();
+String text = llmConnectionService.chat(snap, userPrompt);
+float[] vector = llmConnectionService.embed(snap, chunk);
+----
+
+Catch `LlmConnectionException` and read `getCode()` (`notConfigured`, `chatFailed`, `purposeMismatch`, `adapterMissing`, and others).
+
+Do not construct Spring AI clients in the host if you can use the service. `OpenAiCompatibleClientFactory` stays public for existing callers.
+
+See xref:llm-connection:programmatic-api.adoc[] and xref:llm-connection:ui.adoc[] for details.
