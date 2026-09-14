@@ -4,11 +4,13 @@ import io.jmix.core.annotation.Secret;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
+import io.jmix.core.metamodel.annotation.JmixProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
@@ -53,7 +55,12 @@ public class LlmConnection {
     private String baseUrl;
 
     @Secret
-    @Column(name = "API_KEY", length = 2000)
+    @Column(name = "API_KEY", length = 4000)
+    private String encryptedApiKey;
+
+    @Secret
+    @Transient
+    @JmixProperty
     private String apiKey;
 
     @Column(name = "CHAT_MODEL", length = 255)
@@ -141,6 +148,14 @@ public class LlmConnection {
 
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
+    }
+
+    public String getEncryptedApiKey() {
+        return encryptedApiKey;
+    }
+
+    public void setEncryptedApiKey(String encryptedApiKey) {
+        this.encryptedApiKey = encryptedApiKey;
     }
 
     public String getApiKey() {

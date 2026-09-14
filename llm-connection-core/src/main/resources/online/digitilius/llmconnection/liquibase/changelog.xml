@@ -7,8 +7,7 @@
 
     <property name="uuid.type" dbms="oracle" value="varchar2(32)"/>
     <property name="uuid.type" dbms="!oracle" value="uuid"/>
-    <include file="/io/jmix/data/liquibase/changelog.xml" contextFilter="@jmix-addon"/>
-    <include file="/io/jmix/securitydata/liquibase/changelog.xml" contextFilter="@jmix-addon"/>
     <include file="/online/digitilius/llmconnection/liquibase/changelog/2026/09/11-001000-llm-connection.xml"/>
+    <include file="/online/digitilius/llmconnection/liquibase/changelog/2026/09/14-001000-widen-api-key.xml"/>
 
 </databaseChangeLog>

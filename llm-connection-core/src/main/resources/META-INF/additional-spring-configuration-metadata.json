@@ -1,0 +1,32 @@
+{
+  "properties": [
+    {
+      "name": "digitilius.llm.api-key",
+      "type": "java.lang.String",
+      "description": "API key used when no enabled LLM connection row exists."
+    },
+    {
+      "name": "digitilius.llm.encryption-password",
+      "type": "java.lang.String",
+      "description": "Password that derives the AES-GCM key for API keys stored on LlmConnection. Required before saving a connection key."
+    },
+    {
+      "name": "digitilius.llm.base-url",
+      "type": "java.lang.String",
+      "description": "API root for the environment fallback connection.",
+      "defaultValue": "https://api.openai.com"
+    },
+    {
+      "name": "digitilius.llm.chat-model",
+      "type": "java.lang.String",
+      "description": "Chat model id for the environment fallback connection.",
+      "defaultValue": "gpt-4o-mini"
+    },
+    {
+      "name": "digitilius.llm.embedding-model",
+      "type": "java.lang.String",
+      "description": "Embedding model id for the environment fallback connection.",
+      "defaultValue": "text-embedding-3-small"
+    }
+  ]
+}

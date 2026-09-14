@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class LlmConnectionProperties {
 
     private String apiKey = "";
+    private String encryptionPassword = "";
     private String baseUrl = "https://api.openai.com";
     private String chatModel = "gpt-4o-mini";
     private String embeddingModel = "text-embedding-3-small";
@@ -16,6 +17,18 @@ public class LlmConnectionProperties {
 
     public void setApiKey(String apiKey) {
         this.apiKey = apiKey;
+    }
+
+    public String getEncryptionPassword() {
+        return encryptionPassword;
+    }
+
+    public void setEncryptionPassword(String encryptionPassword) {
+        this.encryptionPassword = encryptionPassword;
+    }
+
+    public boolean hasEncryptionPassword() {
+        return encryptionPassword != null && !encryptionPassword.isBlank();
     }
 
     public String getBaseUrl() {

@@ -5,7 +5,7 @@ This section shows how to enable the add-on, grant access, save a connection, an
 [[prerequisites]]
 == Prerequisites
 
-Install the starters as described in xref:llm-connection:index.adoc#installation[Installation].
+Install the starters as described in xref:llm-connection:index.adoc#installation[Installation]. Set `digitilius.llm.encryption-password` before you save a connection API key. See xref:llm-connection:properties.adoc#digitilius.llm.encryption-password[].
 
 [[grant-access]]
 == Granting Access

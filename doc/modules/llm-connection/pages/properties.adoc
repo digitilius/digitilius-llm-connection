@@ -13,6 +13,15 @@ Default value: empty
 
 TIP: Keep secrets out of committed `application.properties`. Pass them through an environment variable, for example `DIGITILIUS_LLM_API_KEY`.
 
+[[digitilius.llm.encryption-password]]
+== digitilius.llm.encryption-password
+
+Password that derives the AES-GCM key for API keys stored on `LlmConnection`. Required before saving a connection key. The demo ships a local-only default; production hosts must set their own value.
+
+Default value: empty
+
+TIP: Pass it through `DIGITILIUS_LLM_ENCRYPTION_PASSWORD`. Losing the password makes existing ciphertext unreadable.
+
 [[digitilius.llm.base-url]]
 == digitilius.llm.base-url
 
@@ -37,6 +46,7 @@ Default value: `text-embedding-3-small`
 [source,properties,indent=0]
 ----
 digitilius.llm.api-key=${DIGITILIUS_LLM_API_KEY:}
+digitilius.llm.encryption-password=${DIGITILIUS_LLM_ENCRYPTION_PASSWORD:}
 digitilius.llm.base-url=${DIGITILIUS_LLM_BASE_URL:https://api.openai.com}
 digitilius.llm.chat-model=${DIGITILIUS_LLM_CHAT_MODEL:gpt-4o-mini}
 digitilius.llm.embedding-model=${DIGITILIUS_LLM_EMBEDDING_MODEL:text-embedding-3-small}

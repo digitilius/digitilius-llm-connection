@@ -6,6 +6,7 @@ It does not generate quizzes. It shows that a host can configure a connection an
 [source,bash,indent=0]
 ----
 export DIGITILIUS_LLM_API_KEY=sk-...
+export DIGITILIUS_LLM_ENCRYPTION_PASSWORD=choose-a-host-secret
 ./gradlew :llm-connection-demo:bootRun
 ----
 

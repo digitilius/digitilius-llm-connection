@@ -1,12 +1,27 @@
 # Digitilius LLM Connection
 
-Jmix 3 community add-on: store OpenAI-compatible model connections in the database and call chat / embeddings at runtime without restarting the host.
+Jmix community add-on: store OpenAI-compatible model connections in the database and call chat / embeddings at runtime without restarting the host.
 
-Package prefix is `online.digitilius`, not `io.jmix`.
+Package prefix is `online.digitilius`, not `io.jmix`. License: Apache License 2.0.
+
+## Compatibility
+
+| Jmix | Add-on | Starters |
+| --- | --- | --- |
+| 3.0.x | 0.1.0 | `online.digitilius:llm-connection-starter:0.1.0`<br>`online.digitilius:llm-connection-flowui-starter:0.1.0` |
+
+Until the add-on is in the Jmix BOM, set the version explicitly.
+
+## Installation
+
+```gradle
+implementation 'online.digitilius:llm-connection-starter:0.1.0'
+implementation 'online.digitilius:llm-connection-flowui-starter:0.1.0'
+```
+
+Set `digitilius.llm.encryption-password` (or `DIGITILIUS_LLM_ENCRYPTION_PASSWORD`) before saving an API key. Keys are stored as AES-GCM ciphertext on the connection row.
 
 ## Documentation
-
-Jmix add-on docs are [AsciiDoc + Antora](https://github.com/jmix-framework/jmix-v3-docs): a named module, `index.adoc` with **Overview** / **Add-on Structure** / **Installation**, then topic pages and `partials/nav.adoc` — same pattern as [`ai-tools`](https://github.com/jmix-framework/jmix-docs/tree/release_3/content/modules/ai-tools) and [`notifications`](https://github.com/jmix-framework/jmix-docs/tree/release_3/content/modules/notifications).
 
 Sources: [`doc/`](doc/)
 
@@ -19,13 +34,6 @@ Sources: [`doc/`](doc/)
 | Adapters | [adapters.adoc](doc/modules/llm-connection/pages/adapters.adoc) |
 | Application properties | [properties.adoc](doc/modules/llm-connection/pages/properties.adoc) |
 | Demo | [demo.adoc](doc/modules/llm-connection/pages/demo.adoc) |
-
-## Installation
-
-```gradle
-implementation 'online.digitilius:llm-connection-starter:0.1.0-SNAPSHOT'
-implementation 'online.digitilius:llm-connection-flowui-starter:0.1.0-SNAPSHOT'
-```
 
 ## License
 

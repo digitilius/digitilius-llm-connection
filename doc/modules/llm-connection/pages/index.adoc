@@ -2,7 +2,7 @@
 
 The LLM Connection add-on stores OpenAI-compatible model endpoints in the database and lets the host call chat and embeddings at runtime without a restart. API keys live on the connection row, not in Spring AI auto-configuration.
 
-This is a community add-on. The package prefix is `online.digitilius`, not `io.jmix`.
+This is a community add-on. The package prefix is `online.digitilius`, not `io.jmix`. API keys on saved rows are encrypted with `digitilius.llm.encryption-password`.
 
 [[overview]]
 == Overview
