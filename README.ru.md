@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-Дополнение для Jmix 3: подключения к OpenAI-совместимым моделям (OpenAI, OpenRouter и совместимые шлюзы) хранятся в базе данных, а чат и эмбеддинги вызываются во время работы приложения без перезапуска.
+Дополнение для Jmix 3: подключения к OpenAI-совместимым моделям (OpenAI, OpenRouter, xAI Grok и совместимые шлюзы) хранятся в базе данных, а чат, стриминг и эмбеддинги вызываются во время работы приложения без перезапуска.
 
 Префикс пакетов и Maven group: `online.digitilius`. Лицензия: [Apache License 2.0](LICENSE).
 
@@ -43,20 +43,23 @@ dependencies {
    ```
 
 3. Выдайте роль `dllm-llm-connection-manager` тем, кто управляет подключениями.
-4. Откройте *LLM → LLM connections*, создайте подключение (провайдер, базовый URL, API-ключ, модели чата и эмбеддингов), включите *Enabled* и *Default* и нажмите *Test chat*.
+4. Откройте *LLM → LLM connections*, создайте подключение (провайдер, базовый URL, API-ключ, модели чата и эмбеддингов), включите *Enabled* и *Default* и нажмите *Test chat*. Можно одновременно отметить отдельное подключение по умолчанию для *Чата* и отдельное для *Эмбеддингов* (либо одно общее *Чат и эмбеддинги*).
 5. Вызовите модель из кода приложения:
 
    ```java
-   LlmConnectionSnapshot snap = resolver.resolveDefault();
-   String text = llmConnectionService.chat(snap, userPrompt);
-   float[] vector = llmConnectionService.embed(snap, chunk);
+   String text = llmConnectionService.chat(userPrompt);
+   LlmChatResult result = llmConnectionService.chatWithResult(systemPrompt, userPrompt);
+   Flux<String> chunks = llmConnectionService.stream(systemPrompt, userPrompt);
+   float[] vector = llmConnectionService.embed(chunk);
    ```
+
+   Также доступны перегрузки по `UUID`, `code` (`chatByCode`, `chatWithResultByCode`, `streamByCode`, `embedByCode`) и по явному `LlmConnectionSnapshot` из `LlmConnectionResolver`.
 
 ## Spring AI и Jmix AI Tools
 
-Стартер автоматически регистрирует бины Spring AI поверх подключения по умолчанию:
-`ChatModel` (`call` и `stream`), `EmbeddingModel` и prototype-бин `ChatClient.Builder`
-(если в classpath есть `spring-ai-client-chat`). Каждый бин отключается, если хост объявил свой,
+Стартер автоматически регистрирует бины Spring AI поверх подключений по умолчанию с учётом назначения:
+`ChatModel` (`call` и `stream`, через `resolveDefault(CHAT)`), `EmbeddingModel` (через `resolveDefault(EMBEDDING)`) и prototype-бин `ChatClient.Builder`
+(если в classpath есть `spring-ai-client-chat`). Собранные клиенты кэшируются в ограниченном LRU-кэше по эффективным параметрам подключения. Каждый бин отключается, если хост объявил свой,
 например через model-стартер Spring AI. Jmix AI Tools подхватывает их без дополнительного кода, и его чат
 работает через модель из базы:
 
@@ -70,11 +73,16 @@ String answer = chatClientBuilder.build().prompt("Привет").call().content(
 
 ## Настройка
 
-Если ни одно подключение не включено, используются свойства `digitilius.llm.*`:
+Если подходящее подключение не включено, используются свойства `digitilius.llm.*`. Таймауты и повторы при временных ошибках (429 / 5xx / сеть) также настраиваются через свойства:
 
 ```properties
 digitilius.llm.api-key=${DIGITILIUS_LLM_API_KEY:}
 digitilius.llm.encryption-password=${DIGITILIUS_LLM_ENCRYPTION_PASSWORD:}
+digitilius.llm.timeout.connect=10s
+digitilius.llm.timeout.read=60s
+digitilius.llm.timeout.ping=4s
+digitilius.llm.retry.max-attempts=2
+digitilius.llm.retry.initial-backoff=500ms
 ```
 
 Полный список — в [properties.adoc](doc/modules/llm-connection/pages/properties.adoc). Документация (на английском) лежит в [`doc/`](doc/).

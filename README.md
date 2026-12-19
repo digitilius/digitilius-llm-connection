@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-Jmix 3 community add-on: store OpenAI-compatible model connections (OpenAI, OpenRouter and compatible gateways) in the database and call chat / embeddings at runtime without restarting the host.
+Jmix 3 community add-on: store OpenAI-compatible model connections (OpenAI, OpenRouter, xAI Grok and compatible gateways) in the database and call chat, streaming, and embeddings at runtime without restarting the host.
 
 Package prefix and Maven group: `online.digitilius`. License: [Apache License 2.0](LICENSE).
 
@@ -43,20 +43,23 @@ dependencies {
    ```
 
 3. Grant the `dllm-llm-connection-manager` resource role to users who manage connections.
-4. Open *LLM → LLM connections*, create a connection (provider, base URL, API key, chat / embedding model), mark it *Enabled* and *Default*, and click *Test chat*.
+4. Open *LLM → LLM connections*, create a connection (provider, base URL, API key, chat / embedding model), mark it *Enabled* and *Default*, and click *Test chat*. You can mark separate defaults for *Chat* and *Embeddings* at the same time (or a single *Chat and embeddings* default).
 5. Call the model from host code:
 
    ```java
-   LlmConnectionSnapshot snap = resolver.resolveDefault();
-   String text = llmConnectionService.chat(snap, userPrompt);
-   float[] vector = llmConnectionService.embed(snap, chunk);
+   String text = llmConnectionService.chat(userPrompt);
+   LlmChatResult result = llmConnectionService.chatWithResult(systemPrompt, userPrompt);
+   Flux<String> chunks = llmConnectionService.stream(systemPrompt, userPrompt);
+   float[] vector = llmConnectionService.embed(chunk);
    ```
+
+   Explicit snapshot / `id` / `code` overloads are also available (e.g. `chatByCode`, `chatWithResultByCode`, `streamByCode`, `embedByCode`, or passing an `LlmConnectionSnapshot` from `LlmConnectionResolver`).
 
 ## Spring AI and Jmix AI Tools
 
-The starter auto-configures Spring AI beans backed by the default connection:
-`ChatModel` (`call` and `stream`), `EmbeddingModel` and a prototype `ChatClient.Builder`
-(when `spring-ai-client-chat` is on the classpath). Each bean backs off if the host defines its own,
+The starter auto-configures Spring AI beans backed by the purpose-specific default connections:
+`ChatModel` (`call` and `stream`, using `resolveDefault(CHAT)`), `EmbeddingModel` (using `resolveDefault(EMBEDDING)`) and a prototype `ChatClient.Builder`
+(when `spring-ai-client-chat` is on the classpath). Built clients are cached in bounded LRU pools keyed by effective settings. Each bean backs off if the host defines its own,
 for example through a Spring AI model starter. Jmix AI Tools picks them up with no extra code, so its
 chat uses the model from the database:
 
@@ -70,11 +73,16 @@ Turn this off with `digitilius.llm.spring-ai.enabled=false`.
 
 ## Configuration
 
-If no connection is enabled, the resolver falls back to `digitilius.llm.*` properties:
+If no eligible connection is enabled, the resolver falls back to `digitilius.llm.*` properties. HTTP timeouts and retries are also configured through properties:
 
 ```properties
 digitilius.llm.api-key=${DIGITILIUS_LLM_API_KEY:}
 digitilius.llm.encryption-password=${DIGITILIUS_LLM_ENCRYPTION_PASSWORD:}
+digitilius.llm.timeout.connect=10s
+digitilius.llm.timeout.read=60s
+digitilius.llm.timeout.ping=4s
+digitilius.llm.retry.max-attempts=2
+digitilius.llm.retry.initial-backoff=500ms
 ```
 
 See [properties.adoc](doc/modules/llm-connection/pages/properties.adoc) for the full list.

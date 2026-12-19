@@ -9,7 +9,7 @@ Host code should call `LlmConnectionResolver` and `LlmConnectionService`. Do not
 UI / host bean
     → LlmConnectionResolver   snapshot (database or env)
     → LlmConnectionService    purpose check, pick adapter
-    → LlmClientAdapter        vendor HTTP
+    → LlmClientAdapter        vendor HTTP (cached client)
 ----
 
 `LlmConnection` is the JPA row (`dllm_LlmConnection`, table `LLM_MODEL_CONNECTION`).
@@ -20,28 +20,34 @@ The resolver uses `UnconstrainedDataManager`: chat and embeddings from a user wi
 [[resolver]]
 == LlmConnectionResolver
 
-Resolve order for `resolveDefault()`:
+Resolve order for `resolveDefault(LlmConnectionPurpose requiredPurpose)`:
 
-. Exactly one enabled row with *Default*.
-. Else exactly one enabled row.
-. Else `digitilius.llm.*` (`LlmConnectionProperties`).
-. Else `LlmConnectionException` (`notConfigured` / `defaultRequired` / `multipleDefaults`).
+. Filter enabled rows whose purpose matches (`CHAT` matches `CHAT` or `BOTH`; `EMBEDDING` matches `EMBEDDING` or `BOTH`).
+. If exactly one eligible row is marked *Default*, return it (if more than one, throw `multipleDefaults`).
+. Else if exactly one eligible row exists, return it (if several exist, throw `defaultRequired`).
+. Else fall back to `digitilius.llm.*` (`LlmConnectionProperties`), or throw `notConfigured`.
 
-Also: `resolve(id)`, `resolveByCode(code)` — enabled rows only.
+Because defaults are purpose-aware, a `CHAT` default and an `EMBEDDING` default can coexist in the database. Saving a `CHAT` default clears other `CHAT` and `BOTH` defaults while leaving an `EMBEDDING` default intact (and vice versa). Saving a `BOTH` default clears all other defaults.
+
+Also available: `resolveDefault()` (purpose-agnostic), `resolve(UUID id)`, `resolveByCode(String code)` — enabled rows only.
 
 [[service]]
 == LlmConnectionService
 
-* `chat` / `embed` / `testChat` / `testEmbed` / `ping`
+* `chat(prompt)` / `chat(id, prompt)` / `chatByCode(code, prompt)` / `chat(snapshot, prompt)`
+* `chatWithResult(prompt)` / `chatWithResult(systemPrompt, userPrompt)` / `chatWithResult(id, systemPrompt, userPrompt)` / `chatWithResultByCode(code, systemPrompt, userPrompt)` / `chatWithResult(snapshot, systemPrompt, userPrompt)` — returns `LlmChatResult(content, usage, model, connectionCode)` with `LlmUsage(promptTokens, completionTokens, totalTokens)`
+* `stream(prompt)` / `stream(systemPrompt, userPrompt)` / `stream(id, systemPrompt, userPrompt)` / `streamByCode(code, systemPrompt, userPrompt)` / `stream(snapshot, systemPrompt, userPrompt)` — returns `Flux<String>` of response chunks
+* `embed(text)` / `embed(id, text)` / `embedByCode(code, text)` / `embed(snapshot, text)`
+* `testChat(snapshot)` / `testEmbed(snapshot)` / `ping(snapshot)`
 * Purpose *CHAT* / *EMBEDDING* / *BOTH* must allow the call
 * Adapter: `LlmProviderRegistry.require(providerId)` — first bean with that `providerId()`
 
 [source,java,indent=0]
 ----
-LlmConnectionSnapshot snap = resolver.resolveDefault();
-// or resolver.resolveByCode("openai-default")
-String text = llmConnectionService.chat(snap, userPrompt);
-float[] vector = llmConnectionService.embed(snap, chunk);
+String text = llmConnectionService.chat(userPrompt);
+LlmChatResult result = llmConnectionService.chatWithResult("Be concise.", userPrompt);
+Flux<String> chunks = llmConnectionService.stream("Be concise.", userPrompt);
+float[] vector = llmConnectionService.embed(chunk);
 ----
 
 Catch `LlmConnectionException` and read `getCode()`.
@@ -51,13 +57,15 @@ Catch `LlmConnectionException` and read `getCode()`.
 
 Public for existing host callers that already build Spring AI models themselves. New code should use `LlmConnectionService`.
 
+Built `OpenAiChatModel` and `OpenAiEmbeddingModel` instances are cached in bounded thread-safe LRU maps (up to 64 entries each) keyed by effective connection settings, timeouts, and retry count, so repeated calls reuse the underlying OkHttp connection pools while edits immediately miss the old cache key.
+
 [[spring-ai]]
 == Spring AI Beans
 
 `LlmConnectionSpringAiAutoConfiguration` (starter) registers:
 
-* `ResolvingChatModel` as `ChatModel`: resolves the default connection on each `call` / `stream`, checks the purpose allows chat, and delegates to the provider adapter.
-* `ResolvingEmbeddingModel` as `EmbeddingModel`: the same for embeddings.
+* `ResolvingChatModel` as `ChatModel`: resolves `resolveDefault(CHAT)` on each `call` / `stream`, checks the purpose allows chat, and delegates to the provider adapter.
+* `ResolvingEmbeddingModel` as `EmbeddingModel`: resolves `resolveDefault(EMBEDDING)` on each call.
 * A prototype `ChatClient.Builder` over that `ChatModel` when `spring-ai-client-chat` is present. Jmix AI Tools uses it as is.
 
 All three are `@ConditionalOnMissingBean`. Adapters expose models through `LlmClientAdapter.chatModel(snapshot)` and `embeddingModel(snapshot)`.

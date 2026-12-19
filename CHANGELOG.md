@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Purpose-aware defaults: `LlmConnectionResolver.resolveDefault(LlmConnectionPurpose)` and purpose-aware `LlmConnectionDefaultListener` so separate default connections for `CHAT` and `EMBEDDING` can coexist in the database.
+- Streaming, `systemPrompt`, and token usage: `LlmUsage`, `LlmChatResult`, `LlmClientAdapter.chatWithResult(...)` / `stream(...)`, and convenience overloads on `LlmConnectionService` (`chat`, `chatByCode`, `chatWithResult`, `stream`, `embed`, `embedByCode`).
+- Configurable HTTP timeouts and retries via `digitilius.llm.timeout.{connect,read,ping}` and `digitilius.llm.retry.{max-attempts,initial-backoff}`.
+- Bounded LRU client caching in `OpenAiCompatibleClientFactory` keyed by effective connection, timeout, and retry configuration.
+- Built-in `XAI` (`XaiAdapter`, `https://api.x.ai`) provider preset for xAI Grok.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

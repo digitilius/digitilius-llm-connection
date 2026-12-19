@@ -1,6 +1,6 @@
 = Adapters
 
-Provider is a *string id* stored in `PROVIDER`, not an enum. Built-in ids live in `LlmProviders` as constants only (`OPENAI_COMPATIBLE`, `OPENROUTER`).
+Provider is a *string id* stored in `PROVIDER`, not an enum. Built-in ids live in `LlmProviders` as constants only (`OPENAI_COMPATIBLE`, `OPENROUTER`, `XAI`).
 
 The combo box lists every `LlmClientAdapter` Spring sees. No add-on rebuild.
 
@@ -18,9 +18,13 @@ The combo box lists every `LlmClientAdapter` Spring sees. No add-on rebuild.
 |`OPENROUTER`
 |`OpenRouterAdapter`
 |Default base URL `https://openrouter.ai/api`. Model ids use `vendor/model`.
+
+|`XAI`
+|`XaiAdapter`
+|Default base URL `https://api.x.ai`. Preset for xAI Grok models.
 |===
 
-Both use Spring AI through `OpenAiCompatibleClientFactory`. Ping is `GET /v1/models`.
+All three use Spring AI through `OpenAiCompatibleClientFactory` (with LRU client caching, configurable timeouts, and retries). Ping is `GET /v1/models`.
 
 [[same-http]]
 == New Vendor, Same OpenAI HTTP
@@ -36,11 +40,12 @@ Override a built-in id with `@Order(Ordered.HIGHEST_PRECEDENCE)` and the same `p
 == New Protocol
 
 Add a `@Component` `LlmClientAdapter` in the *host* (or a small extra module). Scan the host base package.
+For example, native Anthropic, GigaChat, or YandexGPT integrations can be added as host beans (or optional modules using `spring-ai-anthropic` or the vendor SDK) without adding transitive SDK dependencies to `llm-connection-core`.
 
 . `providerId()` — stable ascii id, for example `ANTHROPIC`. Stored in `PROVIDER`.
 . `defaultBaseUrl()` — filled when the user picks this provider.
 . `captionKey()` — optional; default `online.digitilius.llmconnection.entity/LlmProvider.{id}`. Add that key to the host `messages_*.properties`.
-. `chat`, `embed` (throw `LlmConnectionException` if the vendor has no embeddings), `ping`.
+. `chat`, `embed` (throw `LlmConnectionException` if the vendor has no embeddings), `ping`; optionally override `chatWithResult` and `stream` for token usage and streaming chunks.
 
 [source,java,indent=0]
 ----

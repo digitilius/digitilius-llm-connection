@@ -1,7 +1,5 @@
 = Application Properties
 
-These properties are the environment fallback when no enabled connection row exists. They are not a substitute for a saved default in production. API keys for saved rows live on `LlmConnection`, not here.
-
 The add-on does not require `spring.ai.openai.*`. Spring AI model auto-configuration is not on the classpath.
 
 [[digitilius.llm.api-key]]
@@ -43,10 +41,25 @@ Embedding model id for the environment fallback.
 
 Default value: `text-embedding-3-small`
 
+[[timeout]]
+== HTTP Timeouts
+
+* `digitilius.llm.timeout.connect` — HTTP connect timeout for chat and embedding calls. Default: `10s`.
+* `digitilius.llm.timeout.read` — HTTP read, write, and request timeout for chat and embedding calls. Default: `60s`.
+* `digitilius.llm.timeout.ping` — HTTP connect and request timeout for `ping` checks. Default: `4s`.
+
+All timeout durations must be positive.
+
+[[retry]]
+== Retries
+
+* `digitilius.llm.retry.max-attempts` — Maximum number of attempts for transient failures (HTTP 408, 409, 429, 5xx, and network errors; client errors such as 400, 401, 403, 404 are not retried). Set to `1` to disable retries. Default: `2`.
+* `digitilius.llm.retry.initial-backoff` — Initial retry backoff duration (used by retry wrappers / custom adapters; the OpenAI SDK client uses exponential backoff starting at 500 ms and respects `Retry-After` headers). Default: `500ms`.
+
 [[spring-ai-enabled]]
 == digitilius.llm.spring-ai.enabled
 
-Registers Spring AI `ChatModel`, `EmbeddingModel` and `ChatClient.Builder` beans backed by the default connection. Each bean backs off when the host defines its own.
+Registers Spring AI `ChatModel`, `EmbeddingModel` and `ChatClient.Builder` beans backed by the purpose-specific default connections. Each bean backs off when the host defines its own.
 
 Default value: `true`
 
@@ -57,4 +70,9 @@ digitilius.llm.encryption-password=${DIGITILIUS_LLM_ENCRYPTION_PASSWORD:}
 digitilius.llm.base-url=${DIGITILIUS_LLM_BASE_URL:https://api.openai.com}
 digitilius.llm.chat-model=${DIGITILIUS_LLM_CHAT_MODEL:gpt-4o-mini}
 digitilius.llm.embedding-model=${DIGITILIUS_LLM_EMBEDDING_MODEL:text-embedding-3-small}
+digitilius.llm.timeout.connect=10s
+digitilius.llm.timeout.read=60s
+digitilius.llm.timeout.ping=4s
+digitilius.llm.retry.max-attempts=2
+digitilius.llm.retry.initial-backoff=500ms
 ----
