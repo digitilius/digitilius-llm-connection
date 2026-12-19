@@ -29,7 +29,9 @@
             <textField id="baseUrlField" property="baseUrl" colspan="2" width="100%"
                        placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/baseUrlField.placeholder"
                        helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/baseUrlField.helper"/>
-            <passwordField id="apiKeyField" property="apiKey" colspan="2" width="100%"/>
+            <passwordField id="apiKeyField" property="apiKey" colspan="2" width="100%" revealButtonVisible="false"/>
+            <checkbox id="clearApiKeyField" colspan="2" visible="false"
+                      label="msg://online.digitilius.llmconnection.flowui.view.llmconnection/clearApiKeyField.label"/>
             <textField id="chatModelField" property="chatModel"
                        placeholder="msg://online.digitilius.llmconnection.flowui.view.llmconnection/chatModelField.placeholder"
                        helperText="msg://online.digitilius.llmconnection.flowui.view.llmconnection/chatModelField.helper"/>

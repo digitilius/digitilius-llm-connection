@@ -3,6 +3,9 @@
 
 package online.digitilius.llmconnection.flowui.view.llmconnection;
 
+import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.renderer.Renderer;
@@ -12,6 +15,7 @@ import io.jmix.core.Messages;
 import io.jmix.flowui.UiComponents;
 import io.jmix.flowui.component.checkbox.JmixCheckbox;
 import io.jmix.flowui.component.grid.DataGrid;
+import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.model.CollectionContainer;
 import io.jmix.flowui.view.DefaultMainViewParent;
 import io.jmix.flowui.view.DialogMode;
@@ -23,13 +27,21 @@ import io.jmix.flowui.view.ViewComponent;
 import io.jmix.flowui.view.ViewController;
 import io.jmix.flowui.view.ViewDescriptor;
 import online.digitilius.llmconnection.entity.LlmConnection;
+import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
 import online.digitilius.llmconnection.service.LlmConnectionResolver;
 import online.digitilius.llmconnection.service.LlmConnectionService;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -40,7 +52,19 @@ import java.util.function.Function;
 @DialogMode(width = "64em")
 public class LlmConnectionListView extends StandardListView<LlmConnection> {
 
-    private final Map<UUID, Boolean> live = new HashMap<>();
+    /**
+     * Small shared pool for status pings, so opening the list never blocks the UI thread.
+     */
+    private static final ExecutorService PING_EXECUTOR = Executors.newFixedThreadPool(4, runnable -> {
+        Thread thread = new Thread(runnable, "llm-connection-ping");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private final Map<UUID, Boolean> live = new ConcurrentHashMap<>();
+    private final List<CompletableFuture<?>> pending = new ArrayList<>();
+    private final AtomicInteger generation = new AtomicInteger();
+    private int previousPollInterval = -1;
 
     @Autowired
     private UiComponents uiComponents;
@@ -60,6 +84,16 @@ public class LlmConnectionListView extends StandardListView<LlmConnection> {
     @Subscribe
     public void onReady(final ReadyEvent event) {
         refreshLive();
+    }
+
+    @Subscribe(id = "refreshLiveButton", subject = "clickListener")
+    public void onRefreshLiveButtonClick(final ClickEvent<JmixButton> event) {
+        refreshLive();
+    }
+
+    @Subscribe
+    public void onDetach(final DetachEvent event) {
+        cancelPending();
     }
 
     @Supply(to = "llmConnectionsDataGrid.provider", subject = "renderer")
@@ -103,6 +137,10 @@ public class LlmConnectionListView extends StandardListView<LlmConnection> {
                 span.setText(messages.getMessage(
                         "online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionsDataGrid.live.down"));
                 span.getElement().getThemeList().add("error");
+            } else if (connection.getId() != null && checking(connection.getId())) {
+                span.setText(messages.getMessage(
+                        "online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionsDataGrid.live.checking"));
+                span.getElement().getThemeList().add("contrast");
             } else {
                 span.setText(messages.getMessage(
                         "online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionsDataGrid.live.unknown"));
@@ -121,15 +159,73 @@ public class LlmConnectionListView extends StandardListView<LlmConnection> {
         });
     }
 
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
+
+    private boolean checking(UUID id) {
+        return inFlight.contains(id);
+    }
+
     private void refreshLive() {
+        cancelPending();
         live.clear();
+        inFlight.clear();
+        int current = generation.incrementAndGet();
+        UI ui = UI.getCurrent();
         for (LlmConnection connection : llmConnectionsDc.getItems()) {
+            UUID id = connection.getId();
             if (!Boolean.TRUE.equals(connection.getEnabled())) {
-                live.put(connection.getId(), false);
+                live.put(id, false);
                 continue;
             }
-            live.put(connection.getId(), llmConnectionService.ping(resolver.toSnapshot(connection)));
+            LlmConnectionSnapshot snapshot;
+            try {
+                snapshot = resolver.toSnapshot(connection);
+            } catch (RuntimeException exception) {
+                live.put(id, false);
+                continue;
+            }
+            if (ui == null) {
+                continue;
+            }
+            inFlight.add(id);
+            CompletableFuture<Boolean> future = CompletableFuture
+                    .supplyAsync(() -> llmConnectionService.ping(snapshot), PING_EXECUTOR)
+                    .exceptionally(throwable -> false);
+            future.thenAccept(up -> ui.access(() -> {
+                if (generation.get() != current) {
+                    return;
+                }
+                inFlight.remove(id);
+                live.put(id, up);
+                llmConnectionsDataGrid.getDataProvider().refreshItem(connection);
+                if (inFlight.isEmpty()) {
+                    stopPolling(ui);
+                }
+            }));
+            pending.add(future);
+        }
+        if (ui != null && !inFlight.isEmpty()) {
+            // works without server push as well: the client polls until all pings finish
+            previousPollInterval = ui.getPollInterval();
+            ui.setPollInterval(1000);
         }
         llmConnectionsDataGrid.getDataProvider().refreshAll();
+    }
+
+    private void stopPolling(UI ui) {
+        ui.setPollInterval(previousPollInterval);
+    }
+
+    private void cancelPending() {
+        generation.incrementAndGet();
+        pending.forEach(future -> future.cancel(true));
+        pending.clear();
+        if (!inFlight.isEmpty()) {
+            inFlight.clear();
+            UI ui = UI.getCurrent();
+            if (ui != null) {
+                stopPolling(ui);
+            }
+        }
     }
 }

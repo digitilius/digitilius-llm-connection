@@ -8,7 +8,9 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.Messages;
 import io.jmix.flowui.Notifications;
+import io.jmix.flowui.component.checkbox.JmixCheckbox;
 import io.jmix.flowui.component.combobox.JmixComboBox;
+import io.jmix.flowui.component.textfield.JmixPasswordField;
 import io.jmix.flowui.component.textfield.TypedTextField;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.view.DefaultMainViewParent;
@@ -26,6 +28,9 @@ import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
 import online.digitilius.llmconnection.service.LlmConnectionResolver;
 import online.digitilius.llmconnection.service.LlmConnectionService;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Route(value = "llm-connections/:id", layout = DefaultMainViewParent.class)
 @ViewController(id = "dllm_LlmConnection.detail")
@@ -50,6 +55,10 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
     @ViewComponent
     private TypedTextField<String> embeddingModelField;
     @ViewComponent
+    private JmixPasswordField apiKeyField;
+    @ViewComponent
+    private JmixCheckbox clearApiKeyField;
+    @ViewComponent
     private JmixButton testChatButton;
     @ViewComponent
     private JmixButton testEmbedButton;
@@ -62,7 +71,28 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
 
     @Subscribe
     public void onReady(final ReadyEvent event) {
+        ensureProviderItem(getEditedEntity().getProvider());
         updatePurposeFields();
+        updateApiKeyHint();
+    }
+
+    @Subscribe
+    public void onBeforeSave(final BeforeSaveEvent event) {
+        if (Boolean.TRUE.equals(clearApiKeyField.getValue())) {
+            LlmConnection connection = getEditedEntity();
+            connection.setApiKey(null);
+            connection.setEncryptedApiKey(null);
+        }
+    }
+
+    @Subscribe("clearApiKeyField")
+    public void onClearApiKeyFieldComponentValueChange(
+            final AbstractField.ComponentValueChangeEvent<?, Boolean> event) {
+        boolean clear = Boolean.TRUE.equals(event.getValue());
+        if (clear) {
+            apiKeyField.clear();
+        }
+        apiKeyField.setEnabled(!clear);
     }
 
     @Subscribe("purposeField")
@@ -83,6 +113,9 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
     @Subscribe("providerField")
     public void onProviderFieldComponentValueChange(
             final AbstractField.ComponentValueChangeEvent<?, String> event) {
+        if (!event.isFromClient()) {
+            return;
+        }
         applyProviderBaseUrl(event.getValue());
     }
 
@@ -94,8 +127,8 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
                             "online.digitilius.llmconnection.flowui.view.llmconnection/notification.testChatOk")
                     + " " + reply)
                     .show();
-        } catch (LlmConnectionException exception) {
-            notifications.create(exception.getMessage()).show();
+        } catch (RuntimeException exception) {
+            showFailure(exception);
         }
     }
 
@@ -107,8 +140,40 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
                             "online.digitilius.llmconnection.flowui.view.llmconnection/notification.testEmbedOk")
                     + " " + vector.length)
                     .show();
-        } catch (LlmConnectionException exception) {
-            notifications.create(exception.getMessage()).show();
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
+    }
+
+    private void showFailure(RuntimeException exception) {
+        String message = exception instanceof LlmConnectionException
+                ? LlmConnectionService.sanitize(exception.getMessage(), getEditedEntity().getApiKey())
+                : LlmConnectionService.describeFailure(exception, getEditedEntity().getApiKey());
+        notifications.create(message)
+                .withType(Notifications.Type.ERROR)
+                .show();
+    }
+
+    private void updateApiKeyHint() {
+        String stored = getEditedEntity().getEncryptedApiKey();
+        boolean hasStored = stored != null && !stored.isBlank();
+        apiKeyField.setPlaceholder(hasStored
+                ? messages.getMessage("online.digitilius.llmconnection.flowui.view.llmconnection/apiKeyField.storedPlaceholder")
+                : "");
+        apiKeyField.setHelperText(messages.getMessage(hasStored
+                ? "online.digitilius.llmconnection.flowui.view.llmconnection/apiKeyField.storedHelper"
+                : "online.digitilius.llmconnection.flowui.view.llmconnection/apiKeyField.helper"));
+        clearApiKeyField.setVisible(hasStored);
+    }
+
+    private void ensureProviderItem(String providerId) {
+        if (providerId == null || providerId.isBlank()) {
+            return;
+        }
+        List<String> ids = new ArrayList<>(providerRegistry.providerIds());
+        if (!ids.contains(providerId)) {
+            ids.add(providerId);
+            providerField.setItems(ids);
         }
     }
 
@@ -118,7 +183,11 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
         }
         String current = getEditedEntity().getBaseUrl();
         if (current == null || current.isBlank() || providerRegistry.isKnownDefaultBaseUrl(current)) {
-            getEditedEntity().setBaseUrl(providerRegistry.defaultBaseUrl(providerId));
+            try {
+                getEditedEntity().setBaseUrl(providerRegistry.defaultBaseUrl(providerId));
+            } catch (LlmConnectionException exception) {
+                // unknown provider id: keep the current base URL
+            }
         }
     }
 
@@ -126,9 +195,13 @@ public class LlmConnectionDetailView extends StandardDetailView<LlmConnection> {
         if (providerId == null) {
             return "";
         }
-        String key = providerRegistry.require(providerId).captionKey();
-        String caption = messages.getMessage(key);
-        return caption.equals(key) ? providerId : caption;
+        try {
+            String key = providerRegistry.require(providerId).captionKey();
+            String caption = messages.getMessage(key);
+            return caption.equals(key) ? providerId : caption;
+        } catch (LlmConnectionException exception) {
+            return providerId;
+        }
     }
 
     private void updatePurposeFields() {

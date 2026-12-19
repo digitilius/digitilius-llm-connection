@@ -21,6 +21,8 @@
             <button id="createButton" action="llmConnectionsDataGrid.createAction"/>
             <button id="editButton" action="llmConnectionsDataGrid.editAction"/>
             <button id="removeButton" action="llmConnectionsDataGrid.removeAction"/>
+            <button id="refreshLiveButton" icon="REFRESH"
+                    text="msg://online.digitilius.llmconnection.flowui.view.llmconnection/refreshLiveButton.text"/>
         </hbox>
         <dataGrid id="llmConnectionsDataGrid"
                   dataContainer="llmConnectionsDc"
