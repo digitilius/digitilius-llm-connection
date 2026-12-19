@@ -2,11 +2,11 @@
 .gradle
 build/
 out/
-.idea/*
-!.idea/encodings.xml
+.idea/
 *.iml
 .DS_Store
 .env
 node_modules/
 **/src/main/frontend/generated/
 **/src/main/bundles/
+jmix-studio.xml
