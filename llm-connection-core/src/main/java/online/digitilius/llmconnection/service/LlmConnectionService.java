@@ -5,11 +5,15 @@ package online.digitilius.llmconnection.service;
 
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
+import online.digitilius.llmconnection.runtime.LlmChatResult;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Service
@@ -19,9 +23,29 @@ public class LlmConnectionService {
     private static final Pattern BEARER = Pattern.compile("(?i)(bearer\\s+)[^\\s\"']+");
 
     private final LlmProviderRegistry providerRegistry;
+    @Nullable
+    private final LlmConnectionResolver resolver;
 
     public LlmConnectionService(LlmProviderRegistry providerRegistry) {
+        this(providerRegistry, null);
+    }
+
+    @Autowired
+    public LlmConnectionService(LlmProviderRegistry providerRegistry, LlmConnectionResolver resolver) {
         this.providerRegistry = providerRegistry;
+        this.resolver = resolver;
+    }
+
+    public String chat(String userPrompt) {
+        return chat(requireResolver().resolveDefault(LlmConnectionPurpose.CHAT), userPrompt);
+    }
+
+    public String chat(UUID id, String userPrompt) {
+        return chat(requireResolver().resolve(id), userPrompt);
+    }
+
+    public String chatByCode(String code, String userPrompt) {
+        return chat(requireResolver().resolveByCode(code), userPrompt);
     }
 
     public String chat(LlmConnectionSnapshot snapshot, String userText) {
@@ -34,6 +58,83 @@ public class LlmConnectionService {
             throw new LlmConnectionException("chatFailed",
                     "Chat call failed: " + describeFailure(exception, snapshot.apiKey()), exception);
         }
+    }
+
+    public LlmChatResult chatWithResult(String userPrompt) {
+        return chatWithResult((String) null, userPrompt);
+    }
+
+    public LlmChatResult chatWithResult(@Nullable String systemPrompt, String userPrompt) {
+        return chatWithResult(requireResolver().resolveDefault(LlmConnectionPurpose.CHAT), systemPrompt, userPrompt);
+    }
+
+    public LlmChatResult chatWithResult(UUID id, @Nullable String systemPrompt, String userPrompt) {
+        return chatWithResult(requireResolver().resolve(id), systemPrompt, userPrompt);
+    }
+
+    public LlmChatResult chatWithResultByCode(String code, @Nullable String systemPrompt, String userPrompt) {
+        return chatWithResult(requireResolver().resolveByCode(code), systemPrompt, userPrompt);
+    }
+
+    public LlmChatResult chatWithResult(LlmConnectionSnapshot snapshot,
+                                        @Nullable String systemPrompt,
+                                        String userPrompt) {
+        requirePurpose(snapshot, LlmConnectionPurpose.CHAT);
+        try {
+            return providerRegistry.require(snapshot.provider()).chatWithResult(snapshot, systemPrompt, userPrompt);
+        } catch (LlmConnectionException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new LlmConnectionException("chatFailed",
+                    "Chat call failed: " + describeFailure(exception, snapshot.apiKey()), exception);
+        }
+    }
+
+    public Flux<String> stream(String userPrompt) {
+        return stream((String) null, userPrompt);
+    }
+
+    public Flux<String> stream(@Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> stream(requireResolver().resolveDefault(LlmConnectionPurpose.CHAT), systemPrompt, userPrompt));
+    }
+
+    public Flux<String> stream(UUID id, @Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> stream(requireResolver().resolve(id), systemPrompt, userPrompt));
+    }
+
+    public Flux<String> streamByCode(String code, @Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> stream(requireResolver().resolveByCode(code), systemPrompt, userPrompt));
+    }
+
+    public Flux<String> stream(LlmConnectionSnapshot snapshot,
+                               @Nullable String systemPrompt,
+                               String userPrompt) {
+        requirePurpose(snapshot, LlmConnectionPurpose.CHAT);
+        try {
+            return providerRegistry.require(snapshot.provider())
+                    .stream(snapshot, systemPrompt, userPrompt)
+                    .onErrorMap(
+                            ex -> !(ex instanceof LlmConnectionException),
+                            ex -> new LlmConnectionException("chatFailed",
+                                    "Chat stream failed: " + describeFailure(ex, snapshot.apiKey()), ex));
+        } catch (LlmConnectionException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new LlmConnectionException("chatFailed",
+                    "Chat stream failed: " + describeFailure(exception, snapshot.apiKey()), exception);
+        }
+    }
+
+    public float[] embed(String text) {
+        return embed(requireResolver().resolveDefault(LlmConnectionPurpose.EMBEDDING), text);
+    }
+
+    public float[] embed(UUID id, String text) {
+        return embed(requireResolver().resolve(id), text);
+    }
+
+    public float[] embedByCode(String code, String text) {
+        return embed(requireResolver().resolveByCode(code), text);
     }
 
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
@@ -114,5 +215,12 @@ public class LlmConnectionService {
             result = result.substring(0, 500) + "…";
         }
         return result;
+    }
+
+    private LlmConnectionResolver requireResolver() {
+        if (resolver == null) {
+            throw new IllegalStateException("LlmConnectionResolver is not configured on LlmConnectionService");
+        }
+        return resolver;
     }
 }

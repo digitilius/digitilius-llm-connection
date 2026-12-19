@@ -6,6 +6,8 @@ package online.digitilius.llmconnection.runtime;
 import online.digitilius.llmconnection.LlmConnectionException;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.lang.Nullable;
+import reactor.core.publisher.Flux;
 
 /**
  * Protocol adapter for one LLM provider id. Declare a Spring bean to add a provider.
@@ -23,6 +25,28 @@ public interface LlmClientAdapter {
     }
 
     String chat(LlmConnectionSnapshot snapshot, String userText);
+
+    /**
+     * Executes a chat call with an optional system prompt and returns content together with token usage.
+     */
+    default LlmChatResult chatWithResult(LlmConnectionSnapshot snapshot,
+                                         @Nullable String systemPrompt,
+                                         String userPrompt) {
+        String effectivePrompt = (systemPrompt == null || systemPrompt.isBlank())
+                ? userPrompt
+                : systemPrompt + "\n\n" + userPrompt;
+        String content = chat(snapshot, effectivePrompt);
+        return new LlmChatResult(content, LlmUsage.EMPTY, snapshot.chatModel(), snapshot.code());
+    }
+
+    /**
+     * Streams chat response text chunks with an optional system prompt.
+     */
+    default Flux<String> stream(LlmConnectionSnapshot snapshot,
+                                @Nullable String systemPrompt,
+                                String userPrompt) {
+        return Flux.defer(() -> Flux.just(chatWithResult(snapshot, systemPrompt, userPrompt).content()));
+    }
 
     float[] embed(LlmConnectionSnapshot snapshot, String text);
 

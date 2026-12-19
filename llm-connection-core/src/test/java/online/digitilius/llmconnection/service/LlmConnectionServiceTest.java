@@ -5,12 +5,29 @@ package online.digitilius.llmconnection.service;
 
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
+import online.digitilius.llmconnection.runtime.LlmChatResult;
 import online.digitilius.llmconnection.runtime.LlmClientAdapter;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
+import online.digitilius.llmconnection.runtime.LlmUsage;
+import online.digitilius.llmconnection.runtime.OpenAiCompatibleAdapter;
+import online.digitilius.llmconnection.runtime.OpenAiCompatibleClientFactory;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.lang.Nullable;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,6 +37,8 @@ class LlmConnectionServiceTest {
     static class FakeAdapter implements LlmClientAdapter {
         RuntimeException failure;
         boolean up = true;
+        String lastSystemPrompt;
+        String lastUserPrompt;
 
         @Override
         public String providerId() {
@@ -32,6 +51,34 @@ class LlmConnectionServiceTest {
                 throw failure;
             }
             return "echo:" + userText;
+        }
+
+        @Override
+        public LlmChatResult chatWithResult(LlmConnectionSnapshot snapshot,
+                                            @Nullable String systemPrompt,
+                                            String userPrompt) {
+            this.lastSystemPrompt = systemPrompt;
+            this.lastUserPrompt = userPrompt;
+            if (failure != null) {
+                throw failure;
+            }
+            return new LlmChatResult(
+                    "echo:" + userPrompt,
+                    new LlmUsage(12, 8, 20),
+                    snapshot.chatModel(),
+                    snapshot.code());
+        }
+
+        @Override
+        public Flux<String> stream(LlmConnectionSnapshot snapshot,
+                                   @Nullable String systemPrompt,
+                                   String userPrompt) {
+            this.lastSystemPrompt = systemPrompt;
+            this.lastUserPrompt = userPrompt;
+            if (failure != null) {
+                return Flux.error(failure);
+            }
+            return Flux.just("Hel", "lo", "!");
         }
 
         @Override
@@ -65,8 +112,93 @@ class LlmConnectionServiceTest {
         assertThat(service.testEmbed(snapshot("FAKE", LlmConnectionPurpose.BOTH))).hasSize(2);
         assertThatThrownBy(() -> service.chat(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), "hi"))
                 .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
+        assertThatThrownBy(() -> service.chatWithResult(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), null, "hi"))
+                .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
+        assertThatThrownBy(() -> service.stream(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), null, "hi"))
+                .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
         assertThatThrownBy(() -> service.embed(snapshot("FAKE", LlmConnectionPurpose.CHAT), "x"))
                 .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
+    }
+
+    @Test
+    void chatWithResultReturnsUsageModelAndConnectionCode() {
+        LlmChatResult result = service.chatWithResult(
+                snapshot("FAKE", LlmConnectionPurpose.CHAT), "Be brief.", "Hello");
+
+        assertThat(result.content()).isEqualTo("echo:Hello");
+        assertThat(result.usage()).isEqualTo(new LlmUsage(12, 8, 20));
+        assertThat(result.model()).isEqualTo("m");
+        assertThat(result.connectionCode()).isEqualTo("c");
+        assertThat(adapter.lastSystemPrompt).isEqualTo("Be brief.");
+        assertThat(adapter.lastUserPrompt).isEqualTo("Hello");
+    }
+
+    @Test
+    void streamEmitsChunksAndSanitizesErrors() {
+        List<String> chunks = service.stream(
+                snapshot("FAKE", LlmConnectionPurpose.CHAT), "Sys", "User").collectList().block();
+        assertThat(chunks).containsExactly("Hel", "lo", "!");
+        assertThat(adapter.lastSystemPrompt).isEqualTo("Sys");
+        assertThat(adapter.lastUserPrompt).isEqualTo("User");
+
+        adapter.failure = new RuntimeException("502 Bad Gateway with key sk-abcdef123456");
+        assertThatThrownBy(() -> service.stream(
+                snapshot("FAKE", LlmConnectionPurpose.CHAT), null, "User").collectList().block())
+                .isInstanceOf(LlmConnectionException.class)
+                .hasMessageStartingWith("Chat stream failed: 502 Bad Gateway")
+                .hasMessageNotContaining("sk-abcdef123456")
+                .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("chatFailed");
+    }
+
+    @Test
+    void openAiAdapterExtractsUsageSystemPromptAndStreamChunks() {
+        AtomicReference<Prompt> capturedPrompt = new AtomicReference<>();
+        ChatModel stubChatModel = new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                capturedPrompt.set(prompt);
+                ChatResponseMetadata metadata = ChatResponseMetadata.builder()
+                        .model("gpt-4o-mini-2026")
+                        .usage(new DefaultUsage(15, 25, 40))
+                        .build();
+                return new ChatResponse(List.of(new Generation(new AssistantMessage("Done."))), metadata);
+            }
+
+            @Override
+            public Flux<ChatResponse> stream(Prompt prompt) {
+                capturedPrompt.set(prompt);
+                return Flux.just(
+                        new ChatResponse(List.of(new Generation(new AssistantMessage("Part 1 ")))),
+                        new ChatResponse(List.of(new Generation(new AssistantMessage("")))),
+                        new ChatResponse(List.of(new Generation(new AssistantMessage("Part 2"))))
+                );
+            }
+        };
+
+        OpenAiCompatibleAdapter openAiAdapter = new OpenAiCompatibleAdapter(new OpenAiCompatibleClientFactory()) {
+            @Override
+            public ChatModel chatModel(LlmConnectionSnapshot snapshot) {
+                return stubChatModel;
+            }
+        };
+
+        LlmConnectionSnapshot snap = snapshot("OPENAI_COMPATIBLE", LlmConnectionPurpose.CHAT);
+        LlmChatResult result = openAiAdapter.chatWithResult(snap, "You are an editor.", "Check this.");
+        assertThat(result.content()).isEqualTo("Done.");
+        assertThat(result.usage()).isEqualTo(new LlmUsage(15, 25, 40));
+        assertThat(result.model()).isEqualTo("gpt-4o-mini-2026");
+        assertThat(result.connectionCode()).isEqualTo("c");
+
+        List<Message> sentMessages = capturedPrompt.get().getInstructions();
+        assertThat(sentMessages).hasSize(2);
+        assertThat(sentMessages.get(0)).isInstanceOf(SystemMessage.class);
+        assertThat(sentMessages.get(0).getText()).isEqualTo("You are an editor.");
+        assertThat(sentMessages.get(1)).isInstanceOf(UserMessage.class);
+        assertThat(sentMessages.get(1).getText()).isEqualTo("Check this.");
+
+        List<String> streamed = openAiAdapter.stream(snap, null, "Stream me").collectList().block();
+        assertThat(streamed).containsExactly("Part 1 ", "Part 2");
+        assertThat(capturedPrompt.get().getInstructions()).hasSize(1);
     }
 
     @Test
