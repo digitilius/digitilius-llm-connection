@@ -86,6 +86,13 @@ public class LlmApiKeyEncryptor {
         }
     }
 
+    /**
+     * Whether an encryption password is configured.
+     */
+    public boolean canEncrypt() {
+        return properties.hasEncryptionPassword();
+    }
+
     private void requirePassword() {
         if (!properties.hasEncryptionPassword()) {
             throw new LlmConnectionException(

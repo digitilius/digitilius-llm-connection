@@ -51,7 +51,8 @@ class LlmConnectionApiKeyEncryptionListenerTest {
         assertThat(stored).doesNotContain("sk-secret");
 
         LlmConnection loaded = dataManager.load(LlmConnection.class).id(saved.getId()).one();
-        assertThat(loaded.getApiKey()).isEqualTo("sk-secret");
+        assertThat(loaded.getApiKey()).isNull();
+        assertThat(loaded.getEncryptedApiKey()).isEqualTo(stored);
         assertThat(resolver.resolveDefault().apiKey()).isEqualTo("sk-secret");
     }
 
@@ -65,7 +66,7 @@ class LlmConnectionApiKeyEncryptionListenerTest {
                 saved.getId());
 
         LlmConnection loaded = dataManager.load(LlmConnection.class).id(saved.getId()).one();
-        assertThat(loaded.getApiKey()).isEqualTo("sk-legacy-plain");
+        assertThat(loaded.getApiKey()).isNull();
         assertThat(resolver.resolveByCode("legacy").apiKey()).isEqualTo("sk-legacy-plain");
 
         loaded.setName("legacy-updated");
@@ -76,8 +77,7 @@ class LlmConnectionApiKeyEncryptionListenerTest {
                 String.class,
                 saved.getId());
         assertThat(stored).startsWith(LlmApiKeyEncryptor.PREFIX);
-        assertThat(dataManager.load(LlmConnection.class).id(saved.getId()).one().getApiKey())
-                .isEqualTo("sk-legacy-plain");
+        assertThat(resolver.resolveByCode("legacy").apiKey()).isEqualTo("sk-legacy-plain");
     }
 
     @Test
@@ -95,6 +95,45 @@ class LlmConnectionApiKeyEncryptionListenerTest {
                 String.class,
                 id);
         assertThat(stored).startsWith(LlmApiKeyEncryptor.PREFIX);
-        assertThat(dataManager.load(LlmConnection.class).id(id).one().getApiKey()).isEqualTo("sk-keep");
+        assertThat(resolver.resolveByCode("keep").apiKey()).isEqualTo("sk-keep");
+    }
+
+    @Test
+    void newKeyReplacesAndClearRemoves() {
+        LlmConnectionTestSupport support = new LlmConnectionTestSupport(dataManager, jdbcTemplate);
+        LlmConnection saved = support.save("replace", true, true, "sk-old");
+        LlmConnection loaded = dataManager.load(LlmConnection.class).id(saved.getId()).one();
+        loaded.setApiKey("sk-new");
+        dataManager.save(loaded);
+        assertThat(resolver.resolveByCode("replace").apiKey()).isEqualTo("sk-new");
+
+        LlmConnection again = dataManager.load(LlmConnection.class).id(saved.getId()).one();
+        again.setEncryptedApiKey(null);
+        dataManager.save(again);
+        assertThat(jdbcTemplate.queryForObject(
+                "select API_KEY from LLM_MODEL_CONNECTION where ID = ?", String.class, saved.getId())).isNull();
+        assertThat(resolver.resolveByCode("replace").apiKey()).isNull();
+    }
+
+    @Test
+    void listLoadNeverExposesPlaintext() {
+        LlmConnectionTestSupport support = new LlmConnectionTestSupport(dataManager, jdbcTemplate);
+        support.save("a", true, true, "sk-aaa");
+        support.save("b", true, false, "sk-bbb");
+        assertThat(dataManager.load(LlmConnection.class).all().list())
+                .allSatisfy(connection -> {
+                    assertThat(connection.getApiKey()).isNull();
+                    assertThat(connection.getEncryptedApiKey()).startsWith(LlmApiKeyEncryptor.PREFIX);
+                });
+    }
+
+    @Test
+    void typedKeyWinsInSnapshotBeforeSave() {
+        LlmConnectionTestSupport support = new LlmConnectionTestSupport(dataManager, jdbcTemplate);
+        LlmConnection saved = support.save("typed", true, true, "sk-stored");
+        LlmConnection loaded = dataManager.load(LlmConnection.class).id(saved.getId()).one();
+        assertThat(resolver.toSnapshot(loaded).apiKey()).isEqualTo("sk-stored");
+        loaded.setApiKey("sk-typed");
+        assertThat(resolver.toSnapshot(loaded).apiKey()).isEqualTo("sk-typed");
     }
 }

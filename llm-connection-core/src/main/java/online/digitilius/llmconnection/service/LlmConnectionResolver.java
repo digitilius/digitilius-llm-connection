@@ -9,6 +9,7 @@ import online.digitilius.llmconnection.config.LlmConnectionProperties;
 import online.digitilius.llmconnection.entity.LlmConnection;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.entity.LlmProviders;
+import online.digitilius.llmconnection.runtime.LlmApiKeyEncryptor;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import org.springframework.stereotype.Service;
 
@@ -20,11 +21,14 @@ public class LlmConnectionResolver {
 
     private final UnconstrainedDataManager unconstrainedDataManager;
     private final LlmConnectionProperties properties;
+    private final LlmApiKeyEncryptor encryptor;
 
     public LlmConnectionResolver(UnconstrainedDataManager unconstrainedDataManager,
-                                 LlmConnectionProperties properties) {
+                                 LlmConnectionProperties properties,
+                                 LlmApiKeyEncryptor encryptor) {
         this.unconstrainedDataManager = unconstrainedDataManager;
         this.properties = properties;
+        this.encryptor = encryptor;
     }
 
     public LlmConnectionSnapshot resolveDefault() {
@@ -101,12 +105,24 @@ public class LlmConnectionResolver {
                         : connection.getProvider(),
                 connection.getPurpose() == null ? LlmConnectionPurpose.BOTH : connection.getPurpose(),
                 connection.getBaseUrl(),
-                connection.getApiKey(),
+                apiKey(connection),
                 connection.getChatModel(),
                 connection.getEmbeddingModel(),
                 connection.getTemperature(),
                 connection.getMaxTokens(),
                 connection.getPricePer1k(),
                 false);
+    }
+
+    /**
+     * Plaintext key for a snapshot: a key typed but not yet saved wins, otherwise the stored value is decrypted.
+     * This is the only place where a stored key is decrypted.
+     */
+    private String apiKey(LlmConnection connection) {
+        String typed = connection.getApiKey();
+        if (typed != null && !typed.isBlank()) {
+            return typed.trim();
+        }
+        return encryptor.decrypt(connection.getEncryptedApiKey());
     }
 }
