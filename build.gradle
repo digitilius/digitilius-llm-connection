@@ -46,7 +46,7 @@ subprojects {
             repositories {
                 maven {
                     name = 'GitHubPackages'
-                    url = uri('https://maven.pkg.github.com/' + System.getenv('GITHUB_REPOSITORY'))
+                    url = uri('https://maven.pkg.github.com/' + (System.getenv('GITHUB_REPOSITORY') ?: 'digitilius/digitilius-llm-connection'))
                     credentials {
                         username = project.findProperty('gpr.user') ?: System.getenv('GITHUB_USERNAME')
                         password = project.findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN')
@@ -60,7 +60,7 @@ subprojects {
                     pom {
                         name = project.base.archivesName.get()
                         description = 'Jmix add-on: store OpenAI-compatible LLM connections in the database.'
-                        url = 'https://github.com/stasmakarov/digitilius-llm-connection'
+                        url = 'https://github.com/digitilius/digitilius-llm-connection'
                         licenses {
                             license {
                                 name = 'The Apache License, Version 2.0'
@@ -70,13 +70,16 @@ subprojects {
                         developers {
                             developer {
                                 id = 'stasmakarov'
-                                name = 'Stas Makarov'
+                                email = 'digitilius.admin@gmail.com'
+                                organization = 'Digitilius'
+                                organizationUrl = 'https://digitilius.online'
+                                name = 'Stanislav Makarov'
                             }
                         }
                         scm {
-                            connection = 'scm:git:git://github.com/stasmakarov/digitilius-llm-connection.git'
-                            developerConnection = 'scm:git:ssh://github.com:stasmakarov/digitilius-llm-connection.git'
-                            url = 'https://github.com/stasmakarov/digitilius-llm-connection'
+                            connection = 'scm:git:git://github.com/digitilius/digitilius-llm-connection.git'
+                            developerConnection = 'scm:git:ssh://github.com:digitilius/digitilius-llm-connection.git'
+                            url = 'https://github.com/digitilius/digitilius-llm-connection'
                         }
                     }
                 }
