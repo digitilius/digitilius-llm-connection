@@ -3,21 +3,57 @@
 
 package online.digitilius.llmconnection.runtime;
 
+import com.openai.core.Timeout;
 import online.digitilius.llmconnection.LlmConnectionException;
-import org.springframework.lang.Nullable;
+import online.digitilius.llmconnection.config.LlmConnectionProperties;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * Builds Spring AI OpenAI clients from an {@link LlmConnectionSnapshot}.
+ * Builds and caches Spring AI OpenAI clients from an {@link LlmConnectionSnapshot}.
+ * Clients are cached in bounded LRU maps keyed by effective connection and timeout/retry settings
+ * so repeated calls reuse the underlying OkHttp connection pools.
  */
 @Component
 public class OpenAiCompatibleClientFactory {
 
     public static final String OPENAI_BASE_URL = "https://api.openai.com";
+    public static final int DEFAULT_MAX_CACHE_SIZE = 64;
+
+    private final LlmConnectionProperties properties;
+    private final Object chatCacheLock = new Object();
+    private final Object embeddingCacheLock = new Object();
+    private final Map<ChatCacheKey, OpenAiChatModel> chatModelCache;
+    private final Map<EmbeddingCacheKey, OpenAiEmbeddingModel> embeddingModelCache;
+
+    public OpenAiCompatibleClientFactory() {
+        this(new LlmConnectionProperties(), DEFAULT_MAX_CACHE_SIZE);
+    }
+
+    @Autowired
+    public OpenAiCompatibleClientFactory(LlmConnectionProperties properties) {
+        this(properties, DEFAULT_MAX_CACHE_SIZE);
+    }
+
+    OpenAiCompatibleClientFactory(LlmConnectionProperties properties, int maxCacheSize) {
+        this.properties = properties == null ? new LlmConnectionProperties() : properties;
+        int limit = Math.max(1, maxCacheSize);
+        this.chatModelCache = createLruMap(limit);
+        this.embeddingModelCache = createLruMap(limit);
+    }
 
     public OpenAiChatModel chatModel(LlmConnectionSnapshot snapshot) {
         return chatModel(snapshot, OPENAI_BASE_URL);
@@ -28,20 +64,34 @@ public class OpenAiCompatibleClientFactory {
         if (snapshot.chatModel() == null || snapshot.chatModel().isBlank()) {
             throw new LlmConnectionException("chatModelRequired", "Chat model is required");
         }
-        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
-                .model(snapshot.chatModel().trim())
-                .baseUrl(normalizeBaseUrl(snapshot.baseUrl(), defaultBaseUrl))
-                .apiKey(snapshot.apiKey());
-        if (snapshot.maxTokens() != null && snapshot.maxTokens() > 0) {
-            options.maxTokens(snapshot.maxTokens());
-        }
+        String model = snapshot.chatModel().trim();
+        String baseUrl = normalizeBaseUrl(snapshot.baseUrl(), defaultBaseUrl);
         Double temperature = parseTemperature(snapshot.temperature());
-        if (temperature != null) {
-            options.temperature(temperature);
+        Integer maxTokens = (snapshot.maxTokens() != null && snapshot.maxTokens() > 0) ? snapshot.maxTokens() : null;
+        Duration connectTimeout = properties.getTimeout().getConnect();
+        Duration readTimeout = properties.getTimeout().getRead();
+        int maxRetries = Math.max(0, properties.getRetry().getMaxAttempts() - 1);
+
+        ChatCacheKey key = new ChatCacheKey(
+                baseUrl,
+                sha256Hex(snapshot.apiKey()),
+                model,
+                temperature,
+                maxTokens,
+                connectTimeout,
+                readTimeout,
+                maxRetries);
+
+        synchronized (chatCacheLock) {
+            OpenAiChatModel cached = chatModelCache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            OpenAiChatModel created = buildChatModel(
+                    baseUrl, snapshot.apiKey(), model, temperature, maxTokens, connectTimeout, readTimeout, maxRetries);
+            chatModelCache.put(key, created);
+            return created;
         }
-        return OpenAiChatModel.builder()
-                .options(options.build())
-                .build();
     }
 
     public OpenAiEmbeddingModel embeddingModel(LlmConnectionSnapshot snapshot) {
@@ -53,13 +103,111 @@ public class OpenAiCompatibleClientFactory {
         if (snapshot.embeddingModel() == null || snapshot.embeddingModel().isBlank()) {
             throw new LlmConnectionException("embeddingModelRequired", "Embedding model is required");
         }
+        String model = snapshot.embeddingModel().trim();
+        String baseUrl = normalizeBaseUrl(snapshot.baseUrl(), defaultBaseUrl);
+        Duration connectTimeout = properties.getTimeout().getConnect();
+        Duration readTimeout = properties.getTimeout().getRead();
+        int maxRetries = Math.max(0, properties.getRetry().getMaxAttempts() - 1);
+
+        EmbeddingCacheKey key = new EmbeddingCacheKey(
+                baseUrl,
+                sha256Hex(snapshot.apiKey()),
+                model,
+                connectTimeout,
+                readTimeout,
+                maxRetries);
+
+        synchronized (embeddingCacheLock) {
+            OpenAiEmbeddingModel cached = embeddingModelCache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            OpenAiEmbeddingModel created = buildEmbeddingModel(
+                    baseUrl, snapshot.apiKey(), model, connectTimeout, readTimeout, maxRetries);
+            embeddingModelCache.put(key, created);
+            return created;
+        }
+    }
+
+    public Duration pingTimeout() {
+        return properties.getTimeout().getPing();
+    }
+
+    public void clearCache() {
+        synchronized (chatCacheLock) {
+            chatModelCache.clear();
+        }
+        synchronized (embeddingCacheLock) {
+            embeddingModelCache.clear();
+        }
+    }
+
+    int chatModelCacheSize() {
+        synchronized (chatCacheLock) {
+            return chatModelCache.size();
+        }
+    }
+
+    int embeddingModelCacheSize() {
+        synchronized (embeddingCacheLock) {
+            return embeddingModelCache.size();
+        }
+    }
+
+    private static OpenAiChatModel buildChatModel(String baseUrl,
+                                                  String apiKey,
+                                                  String model,
+                                                  @Nullable Double temperature,
+                                                  @Nullable Integer maxTokens,
+                                                  Duration connectTimeout,
+                                                  Duration readTimeout,
+                                                  int maxRetries) {
+        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
+                .model(model)
+                .baseUrl(baseUrl)
+                .apiKey(apiKey)
+                .timeout(readTimeout)
+                .maxRetries(maxRetries);
+        if (maxTokens != null) {
+            options.maxTokens(maxTokens);
+        }
+        if (temperature != null) {
+            options.temperature(temperature);
+        }
+        Timeout httpTimeout = Timeout.builder()
+                .connect(connectTimeout)
+                .read(readTimeout)
+                .write(readTimeout)
+                .request(readTimeout)
+                .build();
+        return OpenAiChatModel.builder()
+                .options(options.build())
+                .httpClientBuilderCustomizer(builder -> builder.timeout(httpTimeout))
+                .build();
+    }
+
+    private static OpenAiEmbeddingModel buildEmbeddingModel(String baseUrl,
+                                                            String apiKey,
+                                                            String model,
+                                                            Duration connectTimeout,
+                                                            Duration readTimeout,
+                                                            int maxRetries) {
         OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
-                .model(snapshot.embeddingModel().trim())
-                .baseUrl(normalizeBaseUrl(snapshot.baseUrl(), defaultBaseUrl))
-                .apiKey(snapshot.apiKey())
+                .model(model)
+                .baseUrl(baseUrl)
+                .apiKey(apiKey)
+                .timeout(readTimeout)
+                .maxRetries(maxRetries)
+                .build();
+        Timeout httpTimeout = Timeout.builder()
+                .connect(connectTimeout)
+                .read(readTimeout)
+                .write(readTimeout)
+                .request(readTimeout)
                 .build();
         return OpenAiEmbeddingModel.builder()
                 .options(options)
+                .httpClientBuilderCustomizer(builder -> builder.timeout(httpTimeout))
                 .build();
     }
 
@@ -136,5 +284,45 @@ public class OpenAiCompatibleClientFactory {
         if (snapshot.apiKey() == null || snapshot.apiKey().isBlank()) {
             throw new LlmConnectionException("apiKeyRequired", "API key is required");
         }
+    }
+
+    private static <K, V> Map<K, V> createLruMap(int maxSize) {
+        return new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+                return size() > maxSize;
+            }
+        };
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+
+    private record ChatCacheKey(
+            String baseUrl,
+            String apiKeyHash,
+            String model,
+            @Nullable Double temperature,
+            @Nullable Integer maxTokens,
+            Duration connectTimeout,
+            Duration readTimeout,
+            int maxRetries
+    ) {
+    }
+
+    private record EmbeddingCacheKey(
+            String baseUrl,
+            String apiKeyHash,
+            String model,
+            Duration connectTimeout,
+            Duration readTimeout,
+            int maxRetries
+    ) {
     }
 }

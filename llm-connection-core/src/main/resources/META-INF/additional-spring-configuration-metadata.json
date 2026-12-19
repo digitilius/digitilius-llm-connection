@@ -27,6 +27,42 @@
       "type": "java.lang.String",
       "description": "Embedding model id for the environment fallback connection.",
       "defaultValue": "text-embedding-3-small"
+    },
+    {
+      "name": "digitilius.llm.timeout.connect",
+      "type": "java.time.Duration",
+      "description": "HTTP connection timeout for LLM chat and embedding requests.",
+      "defaultValue": "10s"
+    },
+    {
+      "name": "digitilius.llm.timeout.read",
+      "type": "java.time.Duration",
+      "description": "HTTP read and request timeout for LLM chat and embedding requests.",
+      "defaultValue": "60s"
+    },
+    {
+      "name": "digitilius.llm.timeout.ping",
+      "type": "java.time.Duration",
+      "description": "HTTP connect and read timeout for connection status ping checks.",
+      "defaultValue": "4s"
+    },
+    {
+      "name": "digitilius.llm.retry.max-attempts",
+      "type": "java.lang.Integer",
+      "description": "Maximum number of attempts for transient LLM request failures (429, 5xx, network). Set to 1 to disable retries.",
+      "defaultValue": 2
+    },
+    {
+      "name": "digitilius.llm.retry.initial-backoff",
+      "type": "java.time.Duration",
+      "description": "Initial backoff duration before retrying a failed LLM request.",
+      "defaultValue": "500ms"
+    },
+    {
+      "name": "digitilius.llm.spring-ai.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Auto-configure Spring AI ChatModel, EmbeddingModel, and ChatClient.Builder backed by the database connection.",
+      "defaultValue": true
     }
   ]
 }
