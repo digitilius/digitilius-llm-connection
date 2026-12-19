@@ -52,6 +52,22 @@ dependencies {
    float[] vector = llmConnectionService.embed(snap, chunk);
    ```
 
+## Spring AI and Jmix AI Tools
+
+The starter auto-configures Spring AI beans backed by the default connection:
+`ChatModel` (`call` and `stream`), `EmbeddingModel` and a prototype `ChatClient.Builder`
+(when `spring-ai-client-chat` is on the classpath). Each bean backs off if the host defines its own,
+for example through a Spring AI model starter. Jmix AI Tools picks them up with no extra code, so its
+chat uses the model from the database:
+
+```java
+@Autowired ChatClient.Builder chatClientBuilder;
+
+String answer = chatClientBuilder.build().prompt("Hello").call().content();
+```
+
+Turn this off with `digitilius.llm.spring-ai.enabled=false`.
+
 ## Configuration
 
 If no connection is enabled, the resolver falls back to `digitilius.llm.*` properties:

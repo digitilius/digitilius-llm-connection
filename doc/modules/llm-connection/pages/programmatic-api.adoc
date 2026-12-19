@@ -50,3 +50,14 @@ Catch `LlmConnectionException` and read `getCode()`.
 == OpenAiCompatibleClientFactory
 
 Public for existing host callers that already build Spring AI models themselves. New code should use `LlmConnectionService`.
+
+[[spring-ai]]
+== Spring AI Beans
+
+`LlmConnectionSpringAiAutoConfiguration` (starter) registers:
+
+* `ResolvingChatModel` as `ChatModel`: resolves the default connection on each `call` / `stream`, checks the purpose allows chat, and delegates to the provider adapter.
+* `ResolvingEmbeddingModel` as `EmbeddingModel`: the same for embeddings.
+* A prototype `ChatClient.Builder` over that `ChatModel` when `spring-ai-client-chat` is present. Jmix AI Tools uses it as is.
+
+All three are `@ConditionalOnMissingBean`. Adapters expose models through `LlmClientAdapter.chatModel(snapshot)` and `embeddingModel(snapshot)`.

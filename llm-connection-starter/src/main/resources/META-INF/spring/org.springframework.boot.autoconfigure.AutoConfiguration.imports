@@ -1,1 +1,2 @@
 online.digitilius.autoconfigure.llmconnection.LlmConnectionAutoConfiguration
+online.digitilius.autoconfigure.llmconnection.LlmConnectionSpringAiAutoConfiguration

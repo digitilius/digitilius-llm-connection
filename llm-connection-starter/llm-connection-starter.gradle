@@ -12,4 +12,5 @@ jmix {
 dependencies {
     api project(':llm-connection-core')
     api 'org.springframework.boot:spring-boot-autoconfigure'
+    compileOnly 'org.springframework.ai:spring-ai-client-chat'
 }

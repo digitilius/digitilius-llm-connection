@@ -23,7 +23,7 @@ Columns:
 |*OpenAI-compatible* or *OpenRouter*, or another registered adapter id.
 
 |*Live*
-|*Up* — `GET {baseUrl}/v1/models` accepted the key. *Down* — disabled, missing key, or the endpoint did not answer. Rechecked every time you open the list.
+|*Up* — `GET {baseUrl}/v1/models` accepted the key. *Down* — disabled, missing key, or the endpoint did not answer. Checked in the background after the list opens (the list itself opens at once); *Check status* re-runs the check. An unknown provider id is shown as is and counts as *Down*.
 
 |*Enabled*
 |Off = unused at runtime.
@@ -73,7 +73,7 @@ Changing provider overwrites *Base URL* only if it is empty or still a known def
 |API root without `/v1/chat/completions`. OpenAI: `https://api.openai.com`. OpenRouter: `https://openrouter.ai/api`. Local server: for example `http://127.0.0.1:8000`.
 
 |*API key*
-|Provider secret. Stored on the entity (`@Secret`).
+|Provider secret. Write-only: stored encrypted and never sent back to the browser. When a key is stored the field stays empty with a hint; leave it empty to keep the key, type a new one to replace it, or tick *Remove the stored API key*.
 
 |*Chat model*
 |OpenAI: `gpt-4o-mini`. OpenRouter: `openai/gpt-4o-mini` (`vendor/model`).

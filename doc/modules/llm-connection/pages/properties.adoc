@@ -43,6 +43,13 @@ Embedding model id for the environment fallback.
 
 Default value: `text-embedding-3-small`
 
+[[spring-ai-enabled]]
+== digitilius.llm.spring-ai.enabled
+
+Registers Spring AI `ChatModel`, `EmbeddingModel` and `ChatClient.Builder` beans backed by the default connection. Each bean backs off when the host defines its own.
+
+Default value: `true`
+
 [source,properties,indent=0]
 ----
 digitilius.llm.api-key=${DIGITILIUS_LLM_API_KEY:}

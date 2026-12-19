@@ -52,6 +52,22 @@ dependencies {
    float[] vector = llmConnectionService.embed(snap, chunk);
    ```
 
+## Spring AI и Jmix AI Tools
+
+Стартер автоматически регистрирует бины Spring AI поверх подключения по умолчанию:
+`ChatModel` (`call` и `stream`), `EmbeddingModel` и prototype-бин `ChatClient.Builder`
+(если в classpath есть `spring-ai-client-chat`). Каждый бин отключается, если хост объявил свой,
+например через model-стартер Spring AI. Jmix AI Tools подхватывает их без дополнительного кода, и его чат
+работает через модель из базы:
+
+```java
+@Autowired ChatClient.Builder chatClientBuilder;
+
+String answer = chatClientBuilder.build().prompt("Привет").call().content();
+```
+
+Отключить: `digitilius.llm.spring-ai.enabled=false`.
+
 ## Настройка
 
 Если ни одно подключение не включено, используются свойства `digitilius.llm.*`:

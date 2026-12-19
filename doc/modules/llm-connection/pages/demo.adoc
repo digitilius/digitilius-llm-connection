@@ -1,7 +1,7 @@
 = Demo Application
 
 The demo is a thin Jmix {jmix-version} host (`llm-connection-demo`, HSQL, port *8084*).
-It does not generate quizzes. It shows that a host can configure a connection and call chat / embeddings through the add-on.
+It shows how a host configures a connection in the UI and calls chat and embeddings through the add-on.
 
 [source,bash,indent=0]
 ----
@@ -29,7 +29,7 @@ Sign in: `admin` / `admin`. Open `http://localhost:8084`.
 |`LlmConnectionService.embed`. Notification with vector *length* (not the numbers).
 
 |*Live*
-|`GET {baseUrl}/v1/models` with the stored key. *Up* / *Down* on list open.
+|`GET {baseUrl}/v1/models` with the stored key. Checked in the background after the list opens; *Check status* re-runs it.
 
 |*AI → Chats* (Jmix AI Tools)
 |Their chat UI, history, and data-load tools. The model is the default LLM connection, not `spring.ai.openai.*`.
@@ -106,7 +106,7 @@ Typical causes: row disabled, key not saved, wrong Base URL (full `/v1/chat/comp
 [[scenario-aitools]]
 == Scenario 8 — Jmix AI Tools (extension, not a replacement)
 
-The demo includes the official AI Tools starters. Their *Chats* view, conversation persistence, and JPQL tools stay theirs. This host only supplies `ChatClient.Builder` from `LlmConnectionResolver.resolveDefault()`.
+The demo includes the official AI Tools starters. Their *Chats* view, conversation persistence, and JPQL tools stay theirs. The add-on auto-configures `ChatModel`, `EmbeddingModel` and `ChatClient.Builder` from the default connection (`LlmConnectionSpringAiAutoConfiguration`), so the demo has no glue code of its own.
 
 . Open the seeded *OpenAI* row (*LLM → LLM connections*). Paste an API key. *OK*.
 . Open *AI → Chats*. Without a key the composer cannot answer (same as AI Tools without `spring.ai.openai.api-key`).
