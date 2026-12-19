@@ -11,6 +11,7 @@ import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.entity.LlmProviders;
 import online.digitilius.llmconnection.runtime.LlmApiKeyEncryptor;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -50,6 +51,40 @@ public class LlmConnectionResolver {
         }
         if (enabled.size() > 1) {
             throw new LlmConnectionException("defaultRequired", "Mark one enabled LLM connection as default");
+        }
+        return environmentSnapshot();
+    }
+
+    /**
+     * Resolves the default enabled connection eligible for {@code requiredPurpose}.
+     * {@code CHAT} matches {@code CHAT} and {@code BOTH}; {@code EMBEDDING} matches {@code EMBEDDING} and {@code BOTH}.
+     */
+    public LlmConnectionSnapshot resolveDefault(@Nullable LlmConnectionPurpose requiredPurpose) {
+        if (requiredPurpose == null) {
+            return resolveDefault();
+        }
+        List<LlmConnection> enabled = unconstrainedDataManager.load(LlmConnection.class)
+                .query("select e from dllm_LlmConnection e where e.enabled = true order by e.code")
+                .list();
+        List<LlmConnection> eligible = enabled.stream()
+                .filter(connection -> matchesPurpose(connection.getPurpose(), requiredPurpose))
+                .toList();
+        List<LlmConnection> defaults = eligible.stream()
+                .filter(connection -> Boolean.TRUE.equals(connection.getDefaultConnection()))
+                .toList();
+        if (defaults.size() > 1) {
+            throw new LlmConnectionException("multipleDefaults",
+                    "More than one default LLM connection is enabled for " + requiredPurpose.getId());
+        }
+        if (defaults.size() == 1) {
+            return toSnapshot(defaults.get(0));
+        }
+        if (eligible.size() == 1) {
+            return toSnapshot(eligible.get(0));
+        }
+        if (eligible.size() > 1) {
+            throw new LlmConnectionException("defaultRequired",
+                    "Mark one enabled LLM connection as default for " + requiredPurpose.getId());
         }
         return environmentSnapshot();
     }
@@ -112,6 +147,14 @@ public class LlmConnectionResolver {
                 connection.getMaxTokens(),
                 connection.getPricePer1k(),
                 false);
+    }
+
+    private static boolean matchesPurpose(@Nullable LlmConnectionPurpose actual, LlmConnectionPurpose required) {
+        LlmConnectionPurpose effective = actual == null ? LlmConnectionPurpose.BOTH : actual;
+        if (required == LlmConnectionPurpose.BOTH) {
+            return effective == LlmConnectionPurpose.BOTH;
+        }
+        return effective == required || effective == LlmConnectionPurpose.BOTH;
     }
 
     /**

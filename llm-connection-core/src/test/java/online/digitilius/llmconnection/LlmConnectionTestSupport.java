@@ -20,16 +20,25 @@ public final class LlmConnectionTestSupport {
     }
 
     public LlmConnection save(String code, boolean enabled, boolean defaultConnection, String apiKey) {
+        return save(code, enabled, defaultConnection, LlmConnectionPurpose.BOTH, apiKey);
+    }
+
+    public LlmConnection save(String code,
+                              boolean enabled,
+                              boolean defaultConnection,
+                              LlmConnectionPurpose purpose,
+                              String apiKey) {
         LlmConnection connection = dataManager.create(LlmConnection.class);
         connection.setCode(code);
         connection.setName(code);
         connection.setEnabled(enabled);
         connection.setDefaultConnection(defaultConnection);
         connection.setProvider(LlmProviders.OPENAI_COMPATIBLE);
-        connection.setPurpose(LlmConnectionPurpose.BOTH);
+        connection.setPurpose(purpose);
         connection.setBaseUrl("https://api.openai.com");
         connection.setApiKey(apiKey);
         connection.setChatModel("gpt-4o-mini");
+        connection.setEmbeddingModel("text-embedding-3-small");
         return dataManager.save(connection);
     }
 

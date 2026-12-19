@@ -6,7 +6,9 @@ package online.digitilius.llmconnection.listener;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.event.EntityChangedEvent;
 import online.digitilius.llmconnection.entity.LlmConnection;
+import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,11 @@ public class LlmConnectionDefaultListener {
         if (event.getType() == EntityChangedEvent.Type.DELETED) {
             return;
         }
+        if (event.getType() == EntityChangedEvent.Type.UPDATED
+                && !event.getChanges().isChanged("defaultConnection")
+                && !event.getChanges().isChanged("purpose")) {
+            return;
+        }
         LlmConnection current = unconstrainedDataManager.load(LlmConnection.class)
                 .id(event.getEntityId().getValue())
                 .one();
@@ -38,8 +45,16 @@ public class LlmConnectionDefaultListener {
                 .parameter("id", current.getId())
                 .list();
         for (LlmConnection other : others) {
-            other.setDefaultConnection(false);
-            unconstrainedDataManager.saveWithoutReload(other);
+            if (purposesOverlap(current.getPurpose(), other.getPurpose())) {
+                other.setDefaultConnection(false);
+                unconstrainedDataManager.saveWithoutReload(other);
+            }
         }
+    }
+
+    static boolean purposesOverlap(@Nullable LlmConnectionPurpose first, @Nullable LlmConnectionPurpose second) {
+        LlmConnectionPurpose a = first == null ? LlmConnectionPurpose.BOTH : first;
+        LlmConnectionPurpose b = second == null ? LlmConnectionPurpose.BOTH : second;
+        return a == LlmConnectionPurpose.BOTH || b == LlmConnectionPurpose.BOTH || a == b;
     }
 }

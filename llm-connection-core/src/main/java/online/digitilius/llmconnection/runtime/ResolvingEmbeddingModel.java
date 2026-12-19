@@ -12,7 +12,7 @@ import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
 
 /**
- * Spring AI {@link EmbeddingModel} that resolves the default LLM connection on every call.
+ * Spring AI {@link EmbeddingModel} that resolves the default embedding LLM connection on every call.
  */
 public class ResolvingEmbeddingModel implements EmbeddingModel {
 
@@ -35,7 +35,7 @@ public class ResolvingEmbeddingModel implements EmbeddingModel {
     }
 
     private EmbeddingModel delegate() {
-        LlmConnectionSnapshot snapshot = resolver.resolveDefault();
+        LlmConnectionSnapshot snapshot = resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING);
         LlmConnectionService.requirePurpose(snapshot, LlmConnectionPurpose.EMBEDDING);
         return providerRegistry.require(snapshot.provider()).embeddingModel(snapshot);
     }

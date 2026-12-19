@@ -9,6 +9,7 @@ import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.LlmConnectionTestSupport;
 import online.digitilius.llmconnection.config.LlmConnectionProperties;
 import online.digitilius.llmconnection.entity.LlmConnection;
+import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -96,6 +97,63 @@ class LlmConnectionResolverTest {
         jdbcTemplate.update(
                 "update LLM_MODEL_CONNECTION set DEFAULT_CONNECTION = false where ID = ?",
                 first.getId());
+    }
+
+    @Test
+    void resolvesPurposeSpecificDefaultsSimultaneously() {
+        LlmConnectionTestSupport support = support();
+        support.save("chat-extra", true, false, LlmConnectionPurpose.CHAT, "sk-chat-extra");
+        support.save("chat-primary", true, true, LlmConnectionPurpose.CHAT, "sk-chat");
+        support.save("embed-extra", true, false, LlmConnectionPurpose.EMBEDDING, "sk-embed-extra");
+        support.save("embed-primary", true, true, LlmConnectionPurpose.EMBEDDING, "sk-embed");
+
+        LlmConnectionSnapshot chat = resolver.resolveDefault(LlmConnectionPurpose.CHAT);
+        LlmConnectionSnapshot embed = resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING);
+
+        assertThat(chat.code()).isEqualTo("chat-primary");
+        assertThat(chat.apiKey()).isEqualTo("sk-chat");
+        assertThat(embed.code()).isEqualTo("embed-primary");
+        assertThat(embed.apiKey()).isEqualTo("sk-embed");
+    }
+
+    @Test
+    void resolveDefaultByPurposeMatchesBothAndSingleEligible() {
+        LlmConnectionTestSupport support = support();
+        support.save("chat-only", true, false, LlmConnectionPurpose.CHAT, "sk-chat");
+        support.save("embed-only", true, false, LlmConnectionPurpose.EMBEDDING, "sk-embed");
+
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.CHAT).code()).isEqualTo("chat-only");
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING).code()).isEqualTo("embed-only");
+
+        support.save("all-in-one", true, true, LlmConnectionPurpose.BOTH, "sk-both");
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.CHAT).code()).isEqualTo("all-in-one");
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING).code()).isEqualTo("all-in-one");
+    }
+
+    @Test
+    void resolveDefaultByPurposeRequiresDefaultWhenMultipleEligible() {
+        LlmConnectionTestSupport support = support();
+        support.save("chat-1", true, false, LlmConnectionPurpose.CHAT, "sk-1");
+        support.save("chat-2", true, false, LlmConnectionPurpose.CHAT, "sk-2");
+        support.save("embed-only", true, false, LlmConnectionPurpose.EMBEDDING, "sk-3");
+
+        assertThatThrownBy(() -> resolver.resolveDefault(LlmConnectionPurpose.CHAT))
+                .isInstanceOf(LlmConnectionException.class)
+                .extracting(ex -> ((LlmConnectionException) ex).getCode())
+                .isEqualTo("defaultRequired");
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING).code()).isEqualTo("embed-only");
+    }
+
+    @Test
+    void resolveDefaultByPurposeFallsBackToEnvironmentWhenNoEligibleConnection() {
+        LlmConnectionTestSupport support = support();
+        support.save("chat-only", true, true, LlmConnectionPurpose.CHAT, "sk-chat");
+        properties.setApiKey("sk-env");
+
+        assertThat(resolver.resolveDefault(LlmConnectionPurpose.CHAT).code()).isEqualTo("chat-only");
+        LlmConnectionSnapshot embed = resolver.resolveDefault(LlmConnectionPurpose.EMBEDDING);
+        assertThat(embed.fromEnvironment()).isTrue();
+        assertThat(embed.code()).isEqualTo("env");
     }
 
     @Test

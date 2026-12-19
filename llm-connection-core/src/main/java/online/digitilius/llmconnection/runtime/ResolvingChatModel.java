@@ -13,7 +13,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import reactor.core.publisher.Flux;
 
 /**
- * Spring AI {@link ChatModel} that resolves the default LLM connection on every call, so a change in the
+ * Spring AI {@link ChatModel} that resolves the default chat LLM connection on every call, so a change in the
  * connections screen takes effect without a restart. Supports both {@link #call(Prompt)} and
  * {@link #stream(Prompt)}.
  */
@@ -43,7 +43,7 @@ public class ResolvingChatModel implements ChatModel {
     }
 
     private ChatModel delegate() {
-        LlmConnectionSnapshot snapshot = resolver.resolveDefault();
+        LlmConnectionSnapshot snapshot = resolver.resolveDefault(LlmConnectionPurpose.CHAT);
         LlmConnectionService.requirePurpose(snapshot, LlmConnectionPurpose.CHAT);
         return providerRegistry.require(snapshot.provider()).chatModel(snapshot);
     }
