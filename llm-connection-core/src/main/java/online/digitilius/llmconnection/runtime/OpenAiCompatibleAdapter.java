@@ -6,10 +6,13 @@ package online.digitilius.llmconnection.runtime;
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmProviders;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -36,12 +39,12 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
 
     @Override
     public String defaultBaseUrl() {
-        return "https://api.openai.com";
+        return OpenAiCompatibleClientFactory.OPENAI_BASE_URL;
     }
 
     @Override
     public String chat(LlmConnectionSnapshot snapshot, String userText) {
-        ChatResponse response = clientFactory.chatModel(snapshot)
+        ChatResponse response = chatModel(snapshot)
                 .call(new Prompt(new UserMessage(userText == null ? "" : userText)));
         if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
             throw new LlmConnectionException("emptyResponse", "Model returned an empty chat response");
@@ -51,8 +54,18 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
 
     @Override
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
-        float[] vector = clientFactory.embeddingModel(snapshot).embed(text == null ? "" : text);
+        float[] vector = embeddingModel(snapshot).embed(text == null ? "" : text);
         return vector == null ? new float[0] : vector;
+    }
+
+    @Override
+    public ChatModel chatModel(LlmConnectionSnapshot snapshot) {
+        return clientFactory.chatModel(snapshot, defaultBaseUrl());
+    }
+
+    @Override
+    public EmbeddingModel embeddingModel(LlmConnectionSnapshot snapshot) {
+        return clientFactory.embeddingModel(snapshot, defaultBaseUrl());
     }
 
     @Override
@@ -61,14 +74,18 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
             return false;
         }
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(OpenAiCompatibleClientFactory.modelsUrl(snapshot.baseUrl())))
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create(OpenAiCompatibleClientFactory.modelsUrl(snapshot.baseUrl(), defaultBaseUrl())))
                     .timeout(Duration.ofSeconds(4))
                     .header("Authorization", "Bearer " + snapshot.apiKey())
                     .GET()
                     .build();
             HttpResponse<Void> response = HTTP.send(request, HttpResponse.BodyHandlers.discarding());
             return response.statusCode() >= 200 && response.statusCode() < 300;
-        } catch (Exception exception) {
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (IOException | RuntimeException exception) {
             return false;
         }
     }
