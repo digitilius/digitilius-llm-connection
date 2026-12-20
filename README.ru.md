@@ -10,7 +10,7 @@
 
 | Jmix | Дополнение |
 | --- | --- |
-| 3.1.x | 0.2.0 |
+| 3.1.x | 0.2.1 |
 | 3.0.x | 0.1.0 |
 
 ## Установка
@@ -29,8 +29,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'online.digitilius:llm-connection-starter:0.2.0'
-    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.0'
+    implementation 'online.digitilius:llm-connection-starter:0.2.1'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.1'
 }
 ```
 
@@ -51,10 +51,13 @@ dependencies {
    String text = llmConnectionService.chat(userPrompt);
    LlmChatResult result = llmConnectionService.chatWithResult(systemPrompt, userPrompt);
    Flux<String> chunks = llmConnectionService.stream(systemPrompt, userPrompt);
+   Flux<LlmStreamChunk> streamWithUsage = llmConnectionService.streamWithUsage(systemPrompt, userPrompt);
    float[] vector = llmConnectionService.embed(chunk);
    ```
 
-   Также доступны перегрузки по `UUID`, `code` (`chatByCode`, `chatWithResultByCode`, `streamByCode`, `embedByCode`) и по явному `LlmConnectionSnapshot` из `LlmConnectionResolver`.
+   В `streamWithUsage` счётчики токенов обычно приходят в последнем чанке (часто с пустым текстом).
+
+   Также доступны перегрузки по `UUID`, `code` (`chatByCode`, `chatWithResultByCode`, `streamByCode`, `streamWithUsageByCode`, `embedByCode`) и по явному `LlmConnectionSnapshot` из `LlmConnectionResolver`.
 
 ## Spring AI и Jmix AI Tools
 

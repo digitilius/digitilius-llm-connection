@@ -9,6 +9,7 @@ import online.digitilius.llmconnection.runtime.LlmChatResult;
 import online.digitilius.llmconnection.runtime.LlmClientAdapter;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
+import online.digitilius.llmconnection.runtime.LlmStreamChunk;
 import online.digitilius.llmconnection.runtime.LlmUsage;
 import online.digitilius.llmconnection.runtime.OpenAiCompatibleAdapter;
 import online.digitilius.llmconnection.runtime.OpenAiCompatibleClientFactory;
@@ -22,7 +23,9 @@ import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.lang.Nullable;
 import reactor.core.publisher.Flux;
 
@@ -82,6 +85,22 @@ class LlmConnectionServiceTest {
         }
 
         @Override
+        public Flux<LlmStreamChunk> streamWithUsage(LlmConnectionSnapshot snapshot,
+                                                    @Nullable String systemPrompt,
+                                                    String userPrompt) {
+            this.lastSystemPrompt = systemPrompt;
+            this.lastUserPrompt = userPrompt;
+            if (failure != null) {
+                return Flux.error(failure);
+            }
+            LlmUsage usage = new LlmUsage(12, 8, 20);
+            return Flux.just(
+                    new LlmStreamChunk("Hel", null, null),
+                    new LlmStreamChunk("lo", null, null),
+                    new LlmStreamChunk("", usage, snapshot.chatModel()));
+        }
+
+        @Override
         public float[] embed(LlmConnectionSnapshot snapshot, String text) {
             if (failure != null) {
                 throw failure;
@@ -115,6 +134,8 @@ class LlmConnectionServiceTest {
         assertThatThrownBy(() -> service.chatWithResult(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), null, "hi"))
                 .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
         assertThatThrownBy(() -> service.stream(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), null, "hi"))
+                .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
+        assertThatThrownBy(() -> service.streamWithUsage(snapshot("FAKE", LlmConnectionPurpose.EMBEDDING), null, "hi"))
                 .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
         assertThatThrownBy(() -> service.embed(snapshot("FAKE", LlmConnectionPurpose.CHAT), "x"))
                 .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("purposeMismatch");
@@ -151,6 +172,28 @@ class LlmConnectionServiceTest {
     }
 
     @Test
+    void streamWithUsageEmitsChunksAndUsageAndSanitizesErrors() {
+        List<LlmStreamChunk> chunks = service.streamWithUsage(
+                snapshot("FAKE", LlmConnectionPurpose.CHAT), "Sys", "User").collectList().block();
+        assertThat(chunks).hasSize(3);
+        assertThat(chunks.get(0).text()).isEqualTo("Hel");
+        assertThat(chunks.get(0).usage()).isNull();
+        assertThat(chunks.get(2).text()).isEmpty();
+        assertThat(chunks.get(2).usage()).isEqualTo(new LlmUsage(12, 8, 20));
+        assertThat(chunks.get(2).model()).isEqualTo("m");
+        assertThat(adapter.lastSystemPrompt).isEqualTo("Sys");
+        assertThat(adapter.lastUserPrompt).isEqualTo("User");
+
+        adapter.failure = new RuntimeException("502 Bad Gateway with key sk-abcdef123456");
+        assertThatThrownBy(() -> service.streamWithUsage(
+                snapshot("FAKE", LlmConnectionPurpose.CHAT), null, "User").collectList().block())
+                .isInstanceOf(LlmConnectionException.class)
+                .hasMessageStartingWith("Chat stream failed: 502 Bad Gateway")
+                .hasMessageNotContaining("sk-abcdef123456")
+                .extracting(e -> ((LlmConnectionException) e).getCode()).isEqualTo("chatFailed");
+    }
+
+    @Test
     void openAiAdapterExtractsUsageSystemPromptAndStreamChunks() {
         AtomicReference<Prompt> capturedPrompt = new AtomicReference<>();
         ChatModel stubChatModel = new ChatModel() {
@@ -167,10 +210,15 @@ class LlmConnectionServiceTest {
             @Override
             public Flux<ChatResponse> stream(Prompt prompt) {
                 capturedPrompt.set(prompt);
+                ChatResponseMetadata usageMetadata = ChatResponseMetadata.builder()
+                        .model("gpt-4o-mini-stream")
+                        .usage(new DefaultUsage(3, 7, 10))
+                        .build();
                 return Flux.just(
                         new ChatResponse(List.of(new Generation(new AssistantMessage("Part 1 ")))),
                         new ChatResponse(List.of(new Generation(new AssistantMessage("")))),
-                        new ChatResponse(List.of(new Generation(new AssistantMessage("Part 2"))))
+                        new ChatResponse(List.of(new Generation(new AssistantMessage("Part 2")))),
+                        new ChatResponse(List.of(), usageMetadata)
                 );
             }
         };
@@ -199,6 +247,26 @@ class LlmConnectionServiceTest {
         List<String> streamed = openAiAdapter.stream(snap, null, "Stream me").collectList().block();
         assertThat(streamed).containsExactly("Part 1 ", "Part 2");
         assertThat(capturedPrompt.get().getInstructions()).hasSize(1);
+        assertThat(streamUsageRequested(capturedPrompt.get())).isFalse();
+
+        List<LlmStreamChunk> streamedWithUsage = openAiAdapter.streamWithUsage(snap, null, "Stream me")
+                .collectList().block();
+        assertThat(streamedWithUsage).hasSize(3);
+        assertThat(streamedWithUsage.get(0).text()).isEqualTo("Part 1 ");
+        assertThat(streamedWithUsage.get(1).text()).isEqualTo("Part 2");
+        assertThat(streamedWithUsage.get(2).text()).isEmpty();
+        assertThat(streamedWithUsage.get(2).usage()).isEqualTo(new LlmUsage(3, 7, 10));
+        assertThat(streamedWithUsage.get(2).model()).isEqualTo("gpt-4o-mini-stream");
+        assertThat(streamUsageRequested(capturedPrompt.get())).isTrue();
+    }
+
+    private static boolean streamUsageRequested(Prompt prompt) {
+        ChatOptions options = prompt.getOptions();
+        if (!(options instanceof OpenAiChatOptions openAiOptions)) {
+            return false;
+        }
+        OpenAiChatOptions.StreamOptions streamOptions = openAiOptions.getStreamOptions();
+        return streamOptions != null && Boolean.TRUE.equals(streamOptions.includeUsage());
     }
 
     @Test

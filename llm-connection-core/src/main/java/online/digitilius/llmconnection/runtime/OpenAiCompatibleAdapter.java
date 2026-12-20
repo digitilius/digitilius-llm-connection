@@ -13,6 +13,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -85,6 +86,16 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
     }
 
     @Override
+    public Flux<LlmStreamChunk> streamWithUsage(LlmConnectionSnapshot snapshot,
+                                                @Nullable String systemPrompt,
+                                                String userPrompt) {
+        Prompt prompt = promptWithStreamUsage(buildPrompt(systemPrompt, userPrompt));
+        return Flux.defer(() -> chatModel(snapshot).stream(prompt))
+                .map(response -> mapStreamResponse(response, snapshot))
+                .filter(OpenAiCompatibleAdapter::shouldEmitStreamChunk);
+    }
+
+    @Override
     public float[] embed(LlmConnectionSnapshot snapshot, String text) {
         float[] vector = embeddingModel(snapshot).embed(text == null ? "" : text);
         return vector == null ? new float[0] : vector;
@@ -146,5 +157,48 @@ public class OpenAiCompatibleAdapter implements LlmClientAdapter {
         }
         messages.add(new UserMessage(userPrompt == null ? "" : userPrompt));
         return new Prompt(messages);
+    }
+
+    static Prompt promptWithStreamUsage(Prompt base) {
+        OpenAiChatOptions options = OpenAiChatOptions.builder()
+                .streamOptions(OpenAiChatOptions.StreamOptions.builder()
+                        .includeUsage(true)
+                        .build())
+                .build();
+        return new Prompt(base.getInstructions(), options);
+    }
+
+    private static LlmStreamChunk mapStreamResponse(@Nullable ChatResponse response,
+                                                    LlmConnectionSnapshot snapshot) {
+        String text = "";
+        if (response != null && response.getResult() != null && response.getResult().getOutput() != null) {
+            String chunkText = response.getResult().getOutput().getText();
+            text = chunkText == null ? "" : chunkText;
+        }
+        ChatResponseMetadata metadata = response == null ? null : response.getMetadata();
+        LlmUsage usage = metadata == null ? LlmUsage.EMPTY : LlmUsage.from(metadata.getUsage());
+        LlmUsage emittedUsage = hasUsage(usage) ? usage : null;
+        String model = null;
+        if (emittedUsage != null) {
+            model = (metadata != null && metadata.getModel() != null && !metadata.getModel().isBlank())
+                    ? metadata.getModel()
+                    : snapshot.chatModel();
+        }
+        return new LlmStreamChunk(text, emittedUsage, model);
+    }
+
+    /** Spring AI reports an empty usage as zeros; treat null or all-zero counts as "no usage". */
+    private static boolean hasUsage(LlmUsage usage) {
+        return positive(usage.promptTokens()) || positive(usage.completionTokens()) || positive(usage.totalTokens());
+    }
+
+    private static boolean positive(@Nullable Integer value) {
+        return value != null && value > 0;
+    }
+
+    private static boolean shouldEmitStreamChunk(LlmStreamChunk chunk) {
+        boolean hasText = chunk.text() != null && !chunk.text().isEmpty();
+        boolean hasUsage = chunk.usage() != null;
+        return hasText || hasUsage;
     }
 }

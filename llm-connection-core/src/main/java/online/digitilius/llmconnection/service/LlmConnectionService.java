@@ -8,6 +8,7 @@ import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.runtime.LlmChatResult;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
+import online.digitilius.llmconnection.runtime.LlmStreamChunk;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -113,6 +114,42 @@ public class LlmConnectionService {
         try {
             return providerRegistry.require(snapshot.provider())
                     .stream(snapshot, systemPrompt, userPrompt)
+                    .onErrorMap(
+                            ex -> !(ex instanceof LlmConnectionException),
+                            ex -> new LlmConnectionException("chatFailed",
+                                    "Chat stream failed: " + describeFailure(ex, snapshot.apiKey()), ex));
+        } catch (LlmConnectionException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new LlmConnectionException("chatFailed",
+                    "Chat stream failed: " + describeFailure(exception, snapshot.apiKey()), exception);
+        }
+    }
+
+    public Flux<LlmStreamChunk> streamWithUsage(String userPrompt) {
+        return streamWithUsage((String) null, userPrompt);
+    }
+
+    public Flux<LlmStreamChunk> streamWithUsage(@Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> streamWithUsage(
+                requireResolver().resolveDefault(LlmConnectionPurpose.CHAT), systemPrompt, userPrompt));
+    }
+
+    public Flux<LlmStreamChunk> streamWithUsage(UUID id, @Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> streamWithUsage(requireResolver().resolve(id), systemPrompt, userPrompt));
+    }
+
+    public Flux<LlmStreamChunk> streamWithUsageByCode(String code, @Nullable String systemPrompt, String userPrompt) {
+        return Flux.defer(() -> streamWithUsage(requireResolver().resolveByCode(code), systemPrompt, userPrompt));
+    }
+
+    public Flux<LlmStreamChunk> streamWithUsage(LlmConnectionSnapshot snapshot,
+                                                @Nullable String systemPrompt,
+                                                String userPrompt) {
+        requirePurpose(snapshot, LlmConnectionPurpose.CHAT);
+        try {
+            return providerRegistry.require(snapshot.provider())
+                    .streamWithUsage(snapshot, systemPrompt, userPrompt)
                     .onErrorMap(
                             ex -> !(ex instanceof LlmConnectionException),
                             ex -> new LlmConnectionException("chatFailed",

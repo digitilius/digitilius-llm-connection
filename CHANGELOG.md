@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
+### Added
+
+- `LlmStreamChunk`, `LlmClientAdapter.streamWithUsage`, and `LlmConnectionService.streamWithUsage*` overloads for streaming chat text together with token usage (typically on the final chunk) for OpenAI-compatible providers.
+
 ## [0.2.0] - 2026-12-20
 
 ### Changed
