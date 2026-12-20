@@ -10,6 +10,7 @@
 
 | Jmix | Дополнение |
 | --- | --- |
+| 3.1.x | 0.2.0 |
 | 3.0.x | 0.1.0 |
 
 ## Установка
@@ -28,8 +29,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'online.digitilius:llm-connection-starter:0.1.0'
-    implementation 'online.digitilius:llm-connection-flowui-starter:0.1.0'
+    implementation 'online.digitilius:llm-connection-starter:0.2.0'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.0'
 }
 ```
 
