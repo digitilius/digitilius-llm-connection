@@ -1,7 +1,7 @@
 name: Publish
 
 # Publishes the add-on modules to GitHub Packages when a GitHub Release is published.
-# The release tag (for example 0.1.0) becomes the artifact version.
+# The release tag (for example v0.2.0 or 0.2.0) becomes the artifact version; a leading v is stripped.
 on:
   release:
     types: [published]
@@ -21,8 +21,9 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Publish to GitHub Packages
-        run: ./gradlew -Pversion=${{ github.event.release.tag_name }} build publish --no-daemon
+        run: ./gradlew -Pversion="${TAG#v}" build publish --no-daemon
         env:
+          TAG: ${{ github.event.release.tag_name }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_USERNAME: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ github.token }}

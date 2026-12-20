@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Changed
+
+- Built and tested against Jmix 3.1.1 (BOM and Gradle plugin); the release workflow accepts tags with a leading `v` (for example `v0.2.0`).
+
 ### Added
 
 - Purpose-aware defaults: `LlmConnectionResolver.resolveDefault(LlmConnectionPurpose)` and purpose-aware `LlmConnectionDefaultListener` so separate default connections for `CHAT` and `EMBEDDING` can coexist in the database.

@@ -10,10 +10,10 @@ dependencies {
     api 'io.jmix.security:jmix-security'
     api 'org.springframework.ai:spring-ai-openai'
 
-    annotationProcessor platform('io.jmix.bom:jmix-bom:3.0.2')
+    annotationProcessor platform('io.jmix.bom:jmix-bom:3.1.1')
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-    testImplementation platform('io.jmix.bom:jmix-bom:3.0.2')
+    testImplementation platform('io.jmix.bom:jmix-bom:3.1.1')
     testImplementation 'io.jmix.core:jmix-core-starter'
     testImplementation 'io.jmix.data:jmix-eclipselink-starter'
     testImplementation 'io.jmix.security:jmix-security-starter'

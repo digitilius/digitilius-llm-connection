@@ -10,4 +10,4 @@ Use this text in a "Publish Addon to Marketplace" issue on https://github.com/jm
 
 **Group:** `online.digitilius`
 
-After GitHub Release `0.1.0` is published to GitHub Packages, request a proxy on `global.repo.jmix.io`.
+After GitHub Release `0.2.0` is published to GitHub Packages, request a proxy on `global.repo.jmix.io`.
