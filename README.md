@@ -10,7 +10,7 @@ Package prefix and Maven group: `online.digitilius`. License: [Apache License 2.
 
 | Jmix | Add-on |
 | --- | --- |
-| 3.1.x | 0.2.0 |
+| 3.1.x | 0.2.1 |
 | 3.0.x | 0.1.0 |
 
 ## Installation
@@ -29,8 +29,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'online.digitilius:llm-connection-starter:0.2.0'
-    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.0'
+    implementation 'online.digitilius:llm-connection-starter:0.2.1'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.1'
 }
 ```
 
@@ -51,10 +51,13 @@ dependencies {
    String text = llmConnectionService.chat(userPrompt);
    LlmChatResult result = llmConnectionService.chatWithResult(systemPrompt, userPrompt);
    Flux<String> chunks = llmConnectionService.stream(systemPrompt, userPrompt);
+   Flux<LlmStreamChunk> streamWithUsage = llmConnectionService.streamWithUsage(systemPrompt, userPrompt);
    float[] vector = llmConnectionService.embed(chunk);
    ```
 
-   Explicit snapshot / `id` / `code` overloads are also available (e.g. `chatByCode`, `chatWithResultByCode`, `streamByCode`, `embedByCode`, or passing an `LlmConnectionSnapshot` from `LlmConnectionResolver`).
+   With `streamWithUsage`, token counts are usually on the last chunk (often with empty text).
+
+   Explicit snapshot / `id` / `code` overloads are also available (e.g. `chatByCode`, `chatWithResultByCode`, `streamByCode`, `streamWithUsageByCode`, `embedByCode`, or passing an `LlmConnectionSnapshot` from `LlmConnectionResolver`).
 
 ## Spring AI and Jmix AI Tools
 

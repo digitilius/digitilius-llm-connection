@@ -48,6 +48,20 @@ public interface LlmClientAdapter {
         return Flux.defer(() -> Flux.just(chatWithResult(snapshot, systemPrompt, userPrompt).content()));
     }
 
+    /**
+     * Streams chat response chunks with optional per-chunk token usage and model id.
+     * <p>
+     * Emission rules are defined on {@link LlmStreamChunk}. The default implementation maps
+     * {@link #stream} text deltas to chunks with empty usage; OpenAI-compatible adapters override
+     * this to request streaming usage from the provider.
+     */
+    default Flux<LlmStreamChunk> streamWithUsage(LlmConnectionSnapshot snapshot,
+                                                 @Nullable String systemPrompt,
+                                                 String userPrompt) {
+        return Flux.defer(() -> stream(snapshot, systemPrompt, userPrompt)
+                .map(text -> new LlmStreamChunk(text, null, null)));
+    }
+
     float[] embed(LlmConnectionSnapshot snapshot, String text);
 
     boolean ping(LlmConnectionSnapshot snapshot);
