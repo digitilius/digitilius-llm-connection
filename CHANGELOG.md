@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
+### Changed
+
+- POM developer metadata now names Digitilius; the personal account id, name and email are removed.
+- Javadoc jars are published for every module, next to the sources jars.
+- README (English and Russian): compatibility table and installation coordinates updated to 0.2.2 (Jmix 3.1.x); the row for the unpublished 0.1.0 on Jmix 3.0.x is removed; trademark disclaimer added; link to the demo application added.
+- Removed the internal draft `marketplace/` folder from the repository.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added
