@@ -102,6 +102,10 @@ See [properties.adoc](doc/modules/llm-connection/pages/properties.adoc) for the 
 | Application properties | [properties.adoc](doc/modules/llm-connection/pages/properties.adoc) |
 | Demo | [demo.adoc](doc/modules/llm-connection/pages/demo.adoc) |
 
+## Demo Application
+
+See **[digitilius/jmix-addons-demo](https://github.com/digitilius/jmix-addons-demo)** — a complete Jmix 3.1.1 Petclinic showcase integrating `jmix-notify` (all 5 channels: In-app, Email/Mailpit, Telegram, Slack, Max), `jmix-sse`, and `digitilius-llm-connection` together in one runnable application.
+
 ## Building
 
 ```bash
