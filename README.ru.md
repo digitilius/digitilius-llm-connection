@@ -90,6 +90,10 @@ digitilius.llm.retry.initial-backoff=500ms
 
 Полный список — в [properties.adoc](doc/modules/llm-connection/pages/properties.adoc). Документация (на английском) лежит в [`doc/`](doc/).
 
+## Демо-приложение
+
+См. **[digitilius/jmix-addons-demo](https://github.com/digitilius/jmix-addons-demo)** — готовое демонстрационное приложение на базе Jmix 3.1.1 Petclinic, объединяющее `jmix-notify` (все 5 каналов: In-app, Email/Mailpit, Telegram, Slack, Max), `jmix-sse` и `digitilius-llm-connection`.
+
 ## Сборка
 
 ```bash
