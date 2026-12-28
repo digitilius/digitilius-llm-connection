@@ -8,10 +8,9 @@
 
 ## Совместимость
 
-| Jmix | Дополнение |
-| --- | --- |
-| 3.1.x | 0.2.1 |
-| 3.0.x | 0.1.0 |
+| Дополнение | Jmix | Java |
+| --- | --- | --- |
+| 0.2.1 | 3.1.x (собрано и протестировано на 3.1.1) | 21 |
 
 ## Установка
 
@@ -102,3 +101,5 @@ digitilius.llm.retry.initial-backoff=500ms
 ## Лицензия
 
 Copyright 2026 Stanislav Makarov and contributors. Лицензия [Apache License 2.0](LICENSE), см. [NOTICE](NOTICE).
+
+Независимое community-дополнение, не связанное с Haulmont или проектом Jmix, не одобренное и не спонсируемое ими.

@@ -8,10 +8,9 @@ Package prefix and Maven group: `online.digitilius`. License: [Apache License 2.
 
 ## Compatibility
 
-| Jmix | Add-on |
-| --- | --- |
-| 3.1.x | 0.2.1 |
-| 3.0.x | 0.1.0 |
+| Add-on | Jmix | Java |
+| --- | --- | --- |
+| 0.2.1 | 3.1.x (built and tested against 3.1.1) | 21 |
 
 ## Installation
 
@@ -114,3 +113,5 @@ Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 Copyright 2026 Stanislav Makarov and contributors. Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
+
+Independent community add-on, not affiliated with, endorsed by, or sponsored by Haulmont or the Jmix project.

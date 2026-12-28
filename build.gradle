@@ -18,6 +18,12 @@ subprojects {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
         withSourcesJar()
+        withJavadocJar()
+    }
+
+    javadoc {
+        options.encoding = 'UTF-8'
+        options.addStringOption('Xdoclint:none', '-quiet')
     }
 
     repositories {
@@ -69,11 +75,11 @@ subprojects {
                         }
                         developers {
                             developer {
-                                id = 'stasmakarov'
-                                email = 'digitilius.admin@gmail.com'
+                                id = 'digitilius'
+                                name = 'Digitilius'
+                                url = 'https://github.com/digitilius'
                                 organization = 'Digitilius'
                                 organizationUrl = 'https://digitilius.online'
-                                name = 'Stanislav Makarov'
                             }
                         }
                         scm {
