@@ -10,7 +10,7 @@ Package prefix and Maven group: `online.digitilius`. License: [Apache License 2.
 
 | Add-on | Jmix | Java |
 | --- | --- | --- |
-| 0.2.1 | 3.1.x (built and tested against 3.1.1) | 21 |
+| 0.2.2 | 3.1.x (built and tested against 3.1.1) | 21 |
 
 ## Installation
 
@@ -28,8 +28,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'online.digitilius:llm-connection-starter:0.2.1'
-    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.1'
+    implementation 'online.digitilius:llm-connection-starter:0.2.2'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.2'
 }
 ```
 
